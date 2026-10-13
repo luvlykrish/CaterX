@@ -14,16 +14,126 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      leads: {
+        Row: {
+          business_name: string | null
+          contact_name: string
+          created_at: string
+          diet: string
+          event_date: string
+          event_type: string
+          guests: number
+          id: string
+          location: string
+          meal_format: string
+          phone: string
+          price_max: number
+          price_min: number
+          status: string
+          whatsapp_optin: boolean
+        }
+        Insert: {
+          business_name?: string | null
+          contact_name: string
+          created_at?: string
+          diet: string
+          event_date: string
+          event_type: string
+          guests: number
+          id?: string
+          location: string
+          meal_format: string
+          phone: string
+          price_max: number
+          price_min: number
+          status?: string
+          whatsapp_optin?: boolean
+        }
+        Update: {
+          business_name?: string | null
+          contact_name?: string
+          created_at?: string
+          diet?: string
+          event_date?: string
+          event_type?: string
+          guests?: number
+          id?: string
+          location?: string
+          meal_format?: string
+          phone?: string
+          price_max?: number
+          price_min?: number
+          status?: string
+          whatsapp_optin?: boolean
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      vendors: {
+        Row: {
+          capacity: number
+          city: string
+          created_at: string
+          fssai: string
+          id: string
+          kitchen_name: string
+          phone: string | null
+          price_per_plate: number
+        }
+        Insert: {
+          capacity: number
+          city: string
+          created_at?: string
+          fssai: string
+          id?: string
+          kitchen_name: string
+          phone?: string | null
+          price_per_plate: number
+        }
+        Update: {
+          capacity?: number
+          city?: string
+          created_at?: string
+          fssai?: string
+          id?: string
+          kitchen_name?: string
+          phone?: string | null
+          price_per_plate?: number
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin" | "user"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +260,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "user"],
+    },
   },
 } as const
