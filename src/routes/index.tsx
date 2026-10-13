@@ -75,7 +75,7 @@ function Index() {
                   <span className="flex items-center gap-2"><Users className="h-4 w-4 text-primary" /> Number of guests</span>
                   <span className="rounded-md bg-secondary px-2 py-0.5 font-semibold text-secondary-foreground">{q.guests} pax</span>
                 </div>
-                <Slider min={20} max={500} step={10} value={[q.guests]} onValueChange={([v]) => setQ({ ...q, guests: v })} />
+                <Slider min={20} max={500} step={10} value={[q.guests]} onValueChange={([v]) => setQ({ ...q, guests: v ?? 20 })} />
               </div>
               <Group label="Event type"><Seg options={EVENT_TYPES} value={q.eventType} onChange={(v) => setQ({ ...q, eventType: v })} /></Group>
               <Group label="Dietary preference"><Seg options={DIETS} value={q.diet} onChange={(v) => setQ({ ...q, diet: v })} /></Group>

@@ -66,7 +66,7 @@ function Admin() {
 
   const setStatus = async (id: string, status: string) => {
     const { error } = await supabase.from("leads").update({ status }).eq("id", id);
-    if (error) return toast.error("Update failed");
+    if (error) { toast.error("Update failed"); return; }
     qc.invalidateQueries({ queryKey: ["leads"] });
   };
 

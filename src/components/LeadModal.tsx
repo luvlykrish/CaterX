@@ -25,7 +25,7 @@ export function LeadModal({ open, onOpenChange, quote, est }: Props) {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!/^\+?\d{10,13}$/.test(f.phone.replace(/\s/g, ""))) return toast.error("Enter a valid WhatsApp number");
+    if (!/^\+?\d{10,13}$/.test(f.phone.replace(/\s/g, ""))) { toast.error("Enter a valid WhatsApp number"); return; }
     setBusy(true);
     const { error } = await supabase.from("leads").insert({
       contact_name: f.name.trim(),
@@ -42,7 +42,7 @@ export function LeadModal({ open, onOpenChange, quote, est }: Props) {
       whatsapp_optin: wa,
     });
     setBusy(false);
-    if (error) return toast.error("Could not submit. Please try again.");
+    if (error) { toast.error("Could not submit. Please try again."); return; }
     const data: ProposalData = {
       contactName: f.name, businessName: f.business, phone: f.phone, eventDate: f.date, location: f.location,
       guests: quote.guests, eventType: quote.eventType, diet: quote.diet, format: quote.format, ...est,

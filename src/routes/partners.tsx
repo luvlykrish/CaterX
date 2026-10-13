@@ -29,14 +29,14 @@ function Partners() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!/^\d{14}$/.test(f.fssai)) return toast.error("FSSAI license number must be 14 digits");
+    if (!/^\d{14}$/.test(f.fssai)) { toast.error("FSSAI license number must be 14 digits"); return; }
     setBusy(true);
     const { error } = await supabase.from("vendors").insert({
       kitchen_name: f.kitchen.trim(), city: f.city.trim(), fssai: f.fssai,
       capacity: Number(f.capacity), price_per_plate: Number(f.price), phone: f.phone.trim() || null,
     });
     setBusy(false);
-    if (error) return toast.error("Could not submit. Please try again.");
+    if (error) { toast.error("Could not submit. Please try again."); return; }
     setDone(true);
   };
 
