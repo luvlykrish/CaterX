@@ -1,0 +1,92 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
+import { motion } from "framer-motion";
+import { CheckCircle2, IndianRupee, Loader2, TrendingUp, Wallet } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+
+export const Route = createFileRoute("/partners")({
+  head: () => ({
+    meta: [
+      { title: "Partner With CaterConnect — Grow Your Commercial Kitchen" },
+      { name: "description", content: "Get bulk corporate and event orders for your FSSAI-licensed kitchen. Sign up in 2 minutes." },
+      { property: "og:title", content: "Partner With CaterConnect" },
+      { property: "og:description", content: "Steady bulk catering orders for local commercial kitchens." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: Partners,
+});
+
+function Partners() {
+  const [f, setF] = useState({ kitchen: "", city: "", fssai: "", capacity: "", price: "", phone: "" });
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!/^\d{14}$/.test(f.fssai)) { toast.error("FSSAI license number must be 14 digits"); return; }
+    setBusy(true);
+    const { error } = await supabase.from("vendors").insert({
+      kitchen_name: f.kitchen.trim(), city: f.city.trim(), fssai: f.fssai,
+      capacity: Number(f.capacity), price_per_plate: Number(f.price), phone: f.phone.trim() || null,
+    });
+    setBusy(false);
+    if (error) { toast.error("Could not submit. Please try again."); return; }
+    setDone(true);
+  };
+
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
+
+  return (
+    <main className="mx-auto grid max-w-6xl gap-10 px-4 py-14 lg:grid-cols-2">
+      <div>
+        <h1 className="text-4xl font-semibold leading-tight sm:text-5xl">Partner With Us to Grow Your Commercial Kitchen</h1>
+        <p className="mt-4 text-lg text-muted-foreground">We bring you pre-qualified bulk orders from offices and families. You cook — we handle sales, customer support and collections.</p>
+        <div className="mt-8 grid gap-4">
+          {[[TrendingUp, "Fill idle capacity", "Average partner adds 40+ bulk orders a month."], [Wallet, "Assured payouts", "Payment within 48 hours of delivery."], [IndianRupee, "Zero joining fee", "No listing charges, no commissions upfront."]].map(([I, t, d]) => {
+            const Icon = I as typeof Wallet;
+            return (
+              <div key={t as string} className="flex gap-4 rounded-xl border bg-card p-4">
+                <Icon className="h-6 w-6 shrink-0 text-amber" />
+                <div><p className="font-semibold">{t as string}</p><p className="text-sm text-muted-foreground">{d as string}</p></div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <div className="rounded-2xl bg-card p-6 shadow-elegant sm:p-8">
+        {done ? (
+          <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="py-10 text-center">
+            <CheckCircle2 className="mx-auto h-14 w-14 text-primary" />
+            <h2 className="mt-4 text-2xl font-semibold">Application received</h2>
+            <p className="mt-2 text-muted-foreground">Our partnerships team will verify your FSSAI license and call you within 24 hours.</p>
+          </motion.div>
+        ) : (
+          <form onSubmit={submit} className="grid gap-4">
+            <h2 className="text-2xl font-semibold">Kitchen signup</h2>
+            <F label="Kitchen name"><Input required maxLength={100} value={f.kitchen} onChange={set("kitchen")} /></F>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <F label="City"><Input required maxLength={60} value={f.city} onChange={set("city")} /></F>
+              <F label="Phone (optional)"><Input type="tel" value={f.phone} onChange={set("phone")} /></F>
+            </div>
+            <F label="FSSAI license number"><Input required inputMode="numeric" maxLength={14} placeholder="14-digit number" value={f.fssai} onChange={set("fssai")} /></F>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <F label="Daily cooking capacity (plates)"><Input required type="number" min={20} max={20000} value={f.capacity} onChange={set("capacity")} /></F>
+              <F label="Sample price per plate (₹)"><Input required type="number" min={50} max={5000} value={f.price} onChange={set("price")} /></F>
+            </div>
+            <Button type="submit" size="lg" disabled={busy}>{busy && <Loader2 className="h-4 w-4 animate-spin" />} Apply as partner</Button>
+          </form>
+        )}
+      </div>
+    </main>
+  );
+}
+
+function F({ label, children }: { label: string; children: React.ReactNode }) {
+  return <div className="grid gap-1.5"><Label>{label}</Label>{children}</div>;
+}

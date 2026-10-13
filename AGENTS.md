@@ -8,3 +8,6 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Admin access is granted via public.user_roles (first signup becomes admin by trigger); never check admin from user metadata — keeps owner privileges server-enforced by RLS.
+- Pricing logic lives only in src/lib/pricing.ts — one source for calculator, proposals and RFQ payouts.
