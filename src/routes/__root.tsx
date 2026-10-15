@@ -118,7 +118,11 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <SiteHeader />
       <Outlet />
-      <footer className="border-t py-8 text-center text-sm text-muted-foreground">© 2026 CaterX · FSSAI-verified partner kitchens</footer>
+      <footer className="bg-hero py-10 text-center text-sm text-hero-foreground/80">
+        <p className="font-display text-2xl font-bold text-hero-foreground">Cater<span className="text-gradient-brand">X</span></p>
+        <p className="mt-2">Premium catering for offices, parties &amp; weddings</p>
+        <p className="mt-4 text-xs opacity-70">© 2026 CaterX · FSSAI-verified partner kitchens</p>
+      </footer>
       <Toaster richColors position="top-center" />
     </QueryClientProvider>
   );
