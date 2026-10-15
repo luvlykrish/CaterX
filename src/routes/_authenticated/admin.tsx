@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { CalendarDays, ChefHat, Copy, MapPin, Megaphone, Phone, Users } from "lucide-react";
+import { CalendarDays, Check, ChefHat, Copy, X, MapPin, Megaphone, Phone, Users } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -64,10 +64,31 @@ function Admin() {
     queryFn: async () => (await supabase.from("vendors").select("*").order("created_at", { ascending: false })).data ?? [],
   });
 
+  const [vTab, setVTab] = useState<"pending" | "approved" | "rejected">("pending");
+  const approved = (vendors.data ?? []).filter((v) => v.status === "approved");
+
   const setStatus = async (id: string, status: string) => {
-    const { error } = await supabase.from("leads").update({ status }).eq("id", id);
-    if (error) { toast.error("Update failed"); return; }
+    const lead = leads.data?.find((l) => l.id === id);
+    if (status === "assigned" && !lead?.assigned_vendor_id) { toast.error("Pick a kitchen in 'Assign kitchen' first"); return; }
+    const patch = status === "new" || status === "broadcasted" ? { status, assigned_vendor_id: null } : { status };
+    const { error } = await supabase.from("leads").update(patch).eq("id", id);
+    if (error) { toast.error("Update failed: " + error.message); return; }
+    toast.success("Status updated");
     qc.invalidateQueries({ queryKey: ["leads"] });
+  };
+
+  const assign = async (id: string, vendorId: string) => {
+    const { error } = await supabase.from("leads").update({ assigned_vendor_id: vendorId, status: "assigned" }).eq("id", id);
+    if (error) { toast.error("Assign failed: " + error.message); return; }
+    toast.success(`Assigned to ${approved.find((v) => v.id === vendorId)?.kitchen_name}`);
+    qc.invalidateQueries({ queryKey: ["leads"] });
+  };
+
+  const reviewVendor = async (id: string, status: "approved" | "rejected" | "pending") => {
+    const { error } = await supabase.from("vendors").update({ status }).eq("id", id);
+    if (error) { toast.error("Update failed: " + error.message); return; }
+    toast.success(status === "approved" ? "Kitchen approved" : status === "rejected" ? "Kitchen rejected" : "Moved to pending");
+    qc.invalidateQueries({ queryKey: ["vendors"] });
   };
 
   const broadcast = async (l: NonNullable<typeof leads.data>[number]) => {
@@ -97,7 +118,7 @@ function Admin() {
           <p className="text-muted-foreground">{leads.data?.length ?? 0} leads · pipeline {inr(pipeline)}</p>
         </div>
         <Tabs value={view} onValueChange={(v) => setView(v as "leads" | "vendors")}>
-          <TabsList><TabsTrigger value="leads">Leads</TabsTrigger><TabsTrigger value="vendors">Kitchens ({vendors.data?.length ?? 0})</TabsTrigger></TabsList>
+          <TabsList><TabsTrigger value="leads">Leads</TabsTrigger><TabsTrigger value="vendors">Kitchens{(vendors.data ?? []).some((v) => v.status === "pending") && <span className="ml-1.5 rounded-full bg-amber px-1.5 text-[10px] text-amber-foreground">{(vendors.data ?? []).filter((v) => v.status === "pending").length}</span>}</TabsTrigger></TabsList>
         </Tabs>
       </div>
 
@@ -136,7 +157,16 @@ function Admin() {
                         <span className="text-primary">Payout <b>{inr(payoutFor(l.price_min))}</b></span>
                       </div>
                     </div>
-                    <div className="mt-4 flex gap-2">
+                    <div className="mt-4">
+                      <Select value={l.assigned_vendor_id ?? ""} onValueChange={(v) => assign(l.id, v)}>
+                        <SelectTrigger><SelectValue placeholder={approved.length ? "Assign kitchen…" : "No approved kitchens yet"} /></SelectTrigger>
+                        <SelectContent>
+                          {approved.map((v) => <SelectItem key={v.id} value={v.id}>{v.kitchen_name} · {v.city} · {inr(v.price_per_plate)}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                      {l.assigned_vendor_id && !approved.some((v) => v.id === l.assigned_vendor_id) && <p className="mt-1 text-xs text-destructive">Assigned kitchen is no longer approved.</p>}
+                    </div>
+                    <div className="mt-2 flex gap-2">
                       <Button size="sm" className="flex-1 bg-amber text-amber-foreground hover:bg-amber/90" onClick={() => broadcast(l)}>
                         <Megaphone className="h-4 w-4" /> Auto-Broadcast RFQ
                       </Button>
@@ -152,16 +182,30 @@ function Admin() {
             </div>
           </motion.div>
         ) : (
-          <motion.div key="vendors" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="mt-6 grid gap-4 md:grid-cols-3">
-            {(vendors.data ?? []).map((v) => (
-              <div key={v.id} className="rounded-2xl border bg-card p-5">
-                <ChefHat className="h-6 w-6 text-primary" />
-                <p className="mt-3 font-semibold">{v.kitchen_name}</p>
-                <p className="text-sm text-muted-foreground">{v.city} · FSSAI {v.fssai}</p>
-                <div className="mt-3 flex justify-between text-sm"><span>{v.capacity} plates/day</span><b>{inr(v.price_per_plate)}/plate</b></div>
-                {v.phone && <button className="mt-3 flex items-center gap-1 text-xs text-primary" onClick={() => { navigator.clipboard.writeText(v.phone!); toast.success("Copied"); }}><Copy className="h-3 w-3" />{v.phone}</button>}
-              </div>
-            ))}
+          <motion.div key="vendors" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}>
+            <div className="mt-6 flex gap-2">
+              {(["pending", "approved", "rejected"] as const).map((s) => (
+                <button key={s} onClick={() => setVTab(s)} className={cn("rounded-full border px-3 py-1.5 text-sm capitalize", vTab === s ? "border-primary bg-primary text-primary-foreground" : "bg-card text-muted-foreground")}>
+                  {s} ({(vendors.data ?? []).filter((v) => v.status === s).length})
+                </button>
+              ))}
+            </div>
+            <div className="mt-4 grid gap-4 md:grid-cols-3">
+              {(vendors.data ?? []).filter((v) => v.status === vTab).map((v) => (
+                <motion.div layout key={v.id} className="flex flex-col rounded-2xl border bg-card p-5">
+                  <ChefHat className="h-6 w-6 text-primary" />
+                  <p className="mt-3 font-semibold">{v.kitchen_name}</p>
+                  <p className="text-sm text-muted-foreground">{v.city} · FSSAI {v.fssai}</p>
+                  <div className="mt-3 flex justify-between text-sm"><span>{v.capacity} plates/day</span><b>{inr(v.price_per_plate)}/plate</b></div>
+                  {v.phone && <button className="mt-3 flex items-center gap-1 text-xs text-primary" onClick={() => { navigator.clipboard.writeText(v.phone!); toast.success("Copied"); }}><Copy className="h-3 w-3" />{v.phone}</button>}
+                  <div className="mt-4 flex gap-2">
+                    {v.status !== "approved" && <Button size="sm" className="flex-1" onClick={() => reviewVendor(v.id, "approved")}><Check className="h-4 w-4" /> Approve</Button>}
+                    {v.status !== "rejected" && <Button size="sm" variant="outline" className="flex-1" onClick={() => reviewVendor(v.id, "rejected")}><X className="h-4 w-4" /> Reject</Button>}
+                  </div>
+                </motion.div>
+              ))}
+              {(vendors.data ?? []).filter((v) => v.status === vTab).length === 0 && <p className="col-span-full py-10 text-center text-muted-foreground">No {vTab} kitchens.</p>}
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
