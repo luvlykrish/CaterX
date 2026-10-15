@@ -8,6 +8,13 @@
       "when": 1791868307439,
       "tag": "0000_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1792065671716,
+      "tag": "0001_admin_email_vendor_approval_assignment",
+      "breakpoints": true
     }
   ]
 }

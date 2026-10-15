@@ -16,6 +16,7 @@ export type Database = {
     Tables: {
       leads: {
         Row: {
+          assigned_vendor_id: string | null
           business_name: string | null
           contact_name: string
           created_at: string
@@ -30,9 +31,11 @@ export type Database = {
           price_max: number
           price_min: number
           status: string
+          user_id: string | null
           whatsapp_optin: boolean
         }
         Insert: {
+          assigned_vendor_id?: string | null
           business_name?: string | null
           contact_name: string
           created_at?: string
@@ -47,9 +50,11 @@ export type Database = {
           price_max: number
           price_min: number
           status?: string
+          user_id?: string | null
           whatsapp_optin?: boolean
         }
         Update: {
+          assigned_vendor_id?: string | null
           business_name?: string | null
           contact_name?: string
           created_at?: string
@@ -64,9 +69,18 @@ export type Database = {
           price_max?: number
           price_min?: number
           status?: string
+          user_id?: string | null
           whatsapp_optin?: boolean
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "leads_assigned_vendor_id_fkey"
+            columns: ["assigned_vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       user_roles: {
         Row: {
@@ -96,6 +110,7 @@ export type Database = {
           kitchen_name: string
           phone: string | null
           price_per_plate: number
+          status: string
         }
         Insert: {
           capacity: number
@@ -106,6 +121,7 @@ export type Database = {
           kitchen_name: string
           phone?: string | null
           price_per_plate: number
+          status?: string
         }
         Update: {
           capacity?: number
@@ -116,6 +132,7 @@ export type Database = {
           kitchen_name?: string
           phone?: string | null
           price_per_plate?: number
+          status?: string
         }
         Relationships: []
       }
