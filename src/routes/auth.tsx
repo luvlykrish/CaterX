@@ -11,9 +11,9 @@ import { Button } from "@/components/ui/button";
 export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
-      { title: "Sign in — CaterConnect" },
-      { name: "description", content: "Sign in to the CaterConnect owner dashboard." },
-      { property: "og:title", content: "Sign in — CaterConnect" },
+      { title: "Sign in — CaterX" },
+      { name: "description", content: "Sign in to the CaterX owner dashboard." },
+      { property: "og:title", content: "Sign in — CaterX" },
       { property: "og:description", content: "Owner dashboard access." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

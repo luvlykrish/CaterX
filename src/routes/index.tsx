@@ -11,9 +11,9 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "CaterConnect — Bulk Catering for Offices & Events" },
+      { title: "CaterX — Bulk Catering for Offices & Events" },
       { name: "description", content: "Instant price estimates for corporate lunches, house parties and wedding buffets from verified FSSAI kitchens." },
-      { property: "og:title", content: "CaterConnect — Bulk Catering for Offices & Events" },
+      { property: "og:title", content: "CaterX — Bulk Catering for Offices & Events" },
       { property: "og:description", content: "Get an instant catering quote for 20–500 guests in seconds." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

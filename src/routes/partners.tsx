@@ -11,9 +11,9 @@ import { Button } from "@/components/ui/button";
 export const Route = createFileRoute("/partners")({
   head: () => ({
     meta: [
-      { title: "Partner With CaterConnect — Grow Your Commercial Kitchen" },
+      { title: "Partner With CaterX — Grow Your Commercial Kitchen" },
       { name: "description", content: "Get bulk corporate and event orders for your FSSAI-licensed kitchen. Sign up in 2 minutes." },
-      { property: "og:title", content: "Partner With CaterConnect" },
+      { property: "og:title", content: "Partner With CaterX" },
       { property: "og:description", content: "Steady bulk catering orders for local commercial kitchens." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

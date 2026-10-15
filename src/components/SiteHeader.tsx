@@ -1,12 +1,13 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChefHat, ClipboardList, Home, LayoutDashboard, LogIn, LogOut, Menu, Store, User as UserIcon, X } from "lucide-react";
+import { ClipboardList, Home, LayoutDashboard, LogIn, LogOut, Menu, Store, User as UserIcon, X } from "lucide-react";
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { useIsAdmin, useSessionUser } from "@/hooks/use-session";
 import { cn } from "@/lib/utils";
+import logo from "@/assets/logo.png";
 
 export function SiteHeader() {
   const { user } = useSessionUser();
@@ -37,8 +38,8 @@ export function SiteHeader() {
     <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
         <Link to="/" className="flex items-center gap-2" onClick={() => setOpen(false)}>
-          <span className="grid h-9 w-9 place-items-center rounded-lg bg-primary text-primary-foreground"><ChefHat className="h-5 w-5" /></span>
-          <span className="font-display text-xl font-semibold">CaterConnect</span>
+          <motion.img whileHover={{ rotate: -8, scale: 1.08 }} src={logo} alt="CaterX logo" width={40} height={40} className="h-10 w-10" />
+          <span className="font-display text-2xl font-bold">Cater<span className="text-gradient-brand">X</span></span>
         </Link>
         <nav className="hidden items-center gap-1 md:flex">
           {links.map((l) => (
