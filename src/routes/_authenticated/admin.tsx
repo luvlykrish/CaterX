@@ -14,9 +14,9 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({
     meta: [
-      { title: "Partner Board — CaterConnect Admin" },
+      { title: "Partner Board — CaterX Admin" },
       { name: "description", content: "Manage incoming catering leads and broadcast RFQs to partner kitchens." },
-      { property: "og:title", content: "Partner Board — CaterConnect" },
+      { property: "og:title", content: "Partner Board — CaterX" },
       { property: "og:description", content: "Owner lead management dashboard." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

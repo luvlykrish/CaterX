@@ -53,7 +53,7 @@ export function LeadModal({ open, onOpenChange, quote, est }: Props) {
     toast.success("Proposal request received!");
     if (wa) {
       const num = f.phone.replace(/\D/g, "");
-      const msg = `Hi ${f.name}, your CaterConnect quote: ${quote.guests} pax ${quote.diet} ${quote.format} (${quote.eventType}) on ${f.date}. Estimated ${inr(est.min)}–${inr(est.max)}/plate, total ~${inr(est.total)}.`;
+      const msg = `Hi ${f.name}, your CaterX quote: ${quote.guests} pax ${quote.diet} ${quote.format} (${quote.eventType}) on ${f.date}. Estimated ${inr(est.min)}–${inr(est.max)}/plate, total ~${inr(est.total)}.`;
       window.open(`https://wa.me/${num.length === 10 ? "91" + num : num}?text=${encodeURIComponent(msg)}`, "_blank");
     }
   };

@@ -7,13 +7,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import kitchen from "@/assets/kitchen.jpg";
 
 export const Route = createFileRoute("/partners")({
   head: () => ({
     meta: [
-      { title: "Partner With CaterConnect — Grow Your Commercial Kitchen" },
+      { title: "Partner With CaterX — Grow Your Commercial Kitchen" },
       { name: "description", content: "Get bulk corporate and event orders for your FSSAI-licensed kitchen. Sign up in 2 minutes." },
-      { property: "og:title", content: "Partner With CaterConnect" },
+      { property: "og:title", content: "Partner With CaterX" },
       { property: "og:description", content: "Steady bulk catering orders for local commercial kitchens." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -45,21 +46,25 @@ function Partners() {
   return (
     <main className="mx-auto grid max-w-6xl gap-10 px-4 py-14 lg:grid-cols-2">
       <div>
-        <h1 className="text-4xl font-semibold leading-tight sm:text-5xl">Partner With Us to Grow Your Commercial Kitchen</h1>
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mb-8 overflow-hidden rounded-3xl shadow-elegant">
+          <img src={kitchen} alt="Chefs cooking in a partner commercial kitchen" width={1200} height={912} className="aspect-[16/10] w-full object-cover" />
+        </motion.div>
+        <p className="text-sm font-semibold uppercase tracking-widest text-primary">CaterX for kitchens</p>
+        <h1 className="mt-2 text-4xl font-bold leading-tight sm:text-5xl">Partner With Us to Grow Your Commercial Kitchen</h1>
         <p className="mt-4 text-lg text-muted-foreground">We bring you pre-qualified bulk orders from offices and families. You cook — we handle sales, customer support and collections.</p>
         <div className="mt-8 grid gap-4">
           {[[TrendingUp, "Fill idle capacity", "Average partner adds 40+ bulk orders a month."], [Wallet, "Assured payouts", "Payment within 48 hours of delivery."], [IndianRupee, "Zero joining fee", "No listing charges, no commissions upfront."]].map(([I, t, d]) => {
             const Icon = I as typeof Wallet;
             return (
               <div key={t as string} className="flex gap-4 rounded-xl border bg-card p-4">
-                <Icon className="h-6 w-6 shrink-0 text-amber" />
+                <Icon className="h-6 w-6 shrink-0 text-primary" />
                 <div><p className="font-semibold">{t as string}</p><p className="text-sm text-muted-foreground">{d as string}</p></div>
               </div>
             );
           })}
         </div>
       </div>
-      <div className="rounded-2xl bg-card p-6 shadow-elegant sm:p-8">
+      <div className="h-fit rounded-3xl bg-card p-6 shadow-elegant sm:p-8 lg:sticky lg:top-24">
         {done ? (
           <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="py-10 text-center">
             <CheckCircle2 className="mx-auto h-14 w-14 text-primary" />
@@ -79,7 +84,7 @@ function Partners() {
               <F label="Daily cooking capacity (plates)"><Input required type="number" min={20} max={20000} value={f.capacity} onChange={set("capacity")} /></F>
               <F label="Sample price per plate (₹)"><Input required type="number" min={50} max={5000} value={f.price} onChange={set("price")} /></F>
             </div>
-            <Button type="submit" size="lg" disabled={busy}>{busy && <Loader2 className="h-4 w-4 animate-spin" />} Apply as partner</Button>
+            <Button type="submit" size="lg" className="bg-gradient-brand shadow-elegant hover:opacity-90" disabled={busy}>{busy && <Loader2 className="h-4 w-4 animate-spin" />} Apply as partner</Button>
           </form>
         )}
       </div>

@@ -8,9 +8,9 @@ import { inr } from "@/lib/pricing";
 export const Route = createFileRoute("/_authenticated/account")({
   head: () => ({
     meta: [
-      { title: "My Catering Requests — CaterConnect" },
+      { title: "My Catering Requests — CaterX" },
       { name: "description", content: "Track the status of your catering requests." },
-      { property: "og:title", content: "My Catering Requests — CaterConnect" },
+      { property: "og:title", content: "My Catering Requests — CaterX" },
       { property: "og:description", content: "Track your catering requests." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

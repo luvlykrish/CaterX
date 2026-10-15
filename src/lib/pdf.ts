@@ -22,7 +22,7 @@ export async function downloadProposal(d: ProposalData) {
   doc.rect(0, 0, 210, 36, "F");
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(22);
-  doc.text("CaterConnect", 16, 18);
+  doc.text("CaterX", 16, 18);
   doc.setFontSize(11);
   doc.text("Catering Proposal", 16, 27);
   doc.setTextColor(30, 41, 59);
@@ -60,5 +60,5 @@ export async function downloadProposal(d: ProposalData) {
     16,
     y,
   );
-  doc.save(`CaterConnect-Proposal-${d.contactName.replace(/\s+/g, "-")}.pdf`);
+  doc.save(`CaterX-Proposal-${d.contactName.replace(/\s+/g, "-")}.pdf`);
 }
