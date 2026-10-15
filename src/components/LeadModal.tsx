@@ -27,7 +27,9 @@ export function LeadModal({ open, onOpenChange, quote, est }: Props) {
     e.preventDefault();
     if (!/^\+?\d{10,13}$/.test(f.phone.replace(/\s/g, ""))) { toast.error("Enter a valid WhatsApp number"); return; }
     setBusy(true);
+    const { data: sess } = await supabase.auth.getSession();
     const { error } = await supabase.from("leads").insert({
+      user_id: sess.session?.user.id ?? null,
       contact_name: f.name.trim(),
       business_name: f.business.trim() || null,
       phone: f.phone.trim(),

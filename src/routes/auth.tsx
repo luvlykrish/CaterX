@@ -30,8 +30,12 @@ function AuthPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => { if (data.user) nav({ to: "/admin" }); });
-    const { data } = supabase.auth.onAuthStateChange((e) => { if (e === "SIGNED_IN") nav({ to: "/admin" }); });
+    const go = async (uid: string) => {
+      const { data } = await supabase.from("user_roles").select("role").eq("user_id", uid).eq("role", "admin");
+      nav({ to: data?.length ? "/admin" : "/account", replace: true });
+    };
+    supabase.auth.getUser().then(({ data }) => { if (data.user) go(data.user.id); });
+    const { data } = supabase.auth.onAuthStateChange((e, s) => { if (e === "SIGNED_IN" && s) setTimeout(() => go(s.user.id), 0); });
     return () => data.subscription.unsubscribe();
   }, [nav]);
 
