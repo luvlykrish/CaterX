@@ -1,19 +1,22 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { BadgeCheck, Building2, Clock, PartyPopper, ShieldCheck, Sparkles, Truck, Users, UtensilsCrossed } from "lucide-react";
+import { ArrowRight, BadgeCheck, CalendarCheck, ChefHat, Clock, Quote as QuoteIcon, ShieldCheck, Sparkles, Star, Truck, Users } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
 import { Button } from "@/components/ui/button";
 import { LeadModal } from "@/components/LeadModal";
 import { DIETS, EVENT_TYPES, FORMATS, estimate, inr, type Quote } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
+import hero from "@/assets/hero.jpg";
+import corporate from "@/assets/corporate.jpg";
+import kitchen from "@/assets/kitchen.jpg";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "CaterX — Bulk Catering for Offices & Events" },
+      { title: "CaterX — Premium Catering for Offices, Parties & Weddings" },
       { name: "description", content: "Instant price estimates for corporate lunches, house parties and wedding buffets from verified FSSAI kitchens." },
-      { property: "og:title", content: "CaterX — Bulk Catering for Offices & Events" },
+      { property: "og:title", content: "CaterX — Premium Catering for Offices, Parties & Weddings" },
       { property: "og:description", content: "Get an instant catering quote for 20–500 guests in seconds." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -22,17 +25,15 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
+const fadeUp = { initial: { opacity: 0, y: 24 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, margin: "-60px" }, transition: { duration: 0.6 } };
+
 function Seg<T extends string>({ options, value, onChange }: { options: readonly T[]; value: T; onChange: (v: T) => void }) {
   return (
-    <div className="flex flex-wrap gap-2 rounded-xl bg-muted p-1">
+    <div className="flex flex-wrap gap-1 rounded-xl bg-muted p-1">
       {options.map((o) => (
-        <button
-          key={o}
-          type="button"
-          onClick={() => onChange(o)}
-          className={cn("relative flex-1 rounded-lg px-3 py-2 text-sm font-medium transition-colors", value === o ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground")}
-        >
-          {value === o && <motion.span layoutId={`seg-${options[0]}`} className="absolute inset-0 rounded-lg bg-primary" transition={{ type: "spring", bounce: 0.2, duration: 0.4 }} />}
+        <button key={o} type="button" onClick={() => onChange(o)}
+          className={cn("relative flex-1 rounded-lg px-3 py-2 text-sm font-medium transition-colors", value === o ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
+          {value === o && <motion.span layoutId={`seg-${options[0]}`} className="absolute inset-0 rounded-lg bg-gradient-brand shadow-elegant" transition={{ type: "spring", bounce: 0.2, duration: 0.4 }} />}
           <span className="relative">{o}</span>
         </button>
       ))}
@@ -47,28 +48,42 @@ function Index() {
 
   return (
     <main>
-      <section className="bg-hero text-hero-foreground">
-        <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 lg:grid-cols-[1.05fr_1fr] lg:py-20">
-          <div className="flex flex-col justify-center">
-            <span className="inline-flex w-fit items-center gap-2 rounded-full bg-amber/20 px-3 py-1 text-xs font-semibold text-amber">
+      {/* HERO */}
+      <section className="relative overflow-hidden text-hero-foreground">
+        <motion.img src={hero} alt="Elegant Indian catering buffet with pink floral decor" width={1600} height={1104}
+          initial={{ scale: 1.12 }} animate={{ scale: 1 }} transition={{ duration: 1.6, ease: "easeOut" }}
+          className="absolute inset-0 h-full w-full object-cover" />
+        <div className="absolute inset-0 bg-gradient-hero" />
+        <div className="relative mx-auto grid max-w-6xl gap-10 px-4 py-16 lg:grid-cols-[1.05fr_1fr] lg:py-24">
+          <motion.div initial={{ opacity: 0, x: -30 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.7 }} className="flex flex-col justify-center">
+            <span className="inline-flex w-fit items-center gap-2 rounded-full bg-primary/25 px-3 py-1 text-xs font-semibold backdrop-blur">
               <Sparkles className="h-3.5 w-3.5" /> 1,200+ events served across 8 cities
             </span>
-            <h1 className="mt-5 text-4xl font-semibold leading-tight sm:text-5xl lg:text-6xl">
-              Premium Bulk Catering for Corporate Offices &amp; Private Events
+            <h1 className="mt-5 text-4xl font-bold leading-[1.08] sm:text-5xl lg:text-6xl">
+              Catering that makes every <span className="text-gradient-brand">moment memorable</span>
             </h1>
-            <p className="mt-5 max-w-lg text-lg opacity-80">
-              Verified FSSAI kitchens, transparent per-plate pricing and on-time delivery — quoted in seconds, confirmed in two hours.
+            <p className="mt-5 max-w-lg text-lg opacity-85">
+              Premium bulk catering for offices, house parties and weddings — from verified FSSAI kitchens, quoted in seconds.
             </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Button size="lg" className="bg-gradient-brand shadow-elegant hover:opacity-90" onClick={() => setOpen(true)}>
+                Get my proposal <ArrowRight className="h-4 w-4" />
+              </Button>
+              <Button size="lg" variant="outline" className="border-hero-foreground/40 bg-hero-foreground/10 text-hero-foreground backdrop-blur hover:bg-hero-foreground/20" asChild>
+                <Link to="/partners"><ChefHat className="h-4 w-4" /> I'm a kitchen</Link>
+              </Button>
+            </div>
             <ul className="mt-8 grid gap-3 text-sm sm:grid-cols-2">
               {[[ShieldCheck, "FSSAI-licensed partners"], [Clock, "Proposal in under 2 hours"], [Truck, "Delivery & buffet setup"], [BadgeCheck, "Only 30% deposit to book"]].map(([I, t]) => {
                 const Icon = I as typeof ShieldCheck;
-                return <li key={t as string} className="flex items-center gap-2"><Icon className="h-4 w-4 text-amber" />{t as string}</li>;
+                return <li key={t as string} className="flex items-center gap-2"><Icon className="h-4 w-4 text-primary" />{t as string}</li>;
               })}
             </ul>
-          </div>
+          </motion.div>
 
-          <div className="rounded-2xl bg-card p-6 text-card-foreground shadow-elegant sm:p-8">
-            <h2 className="text-2xl font-semibold">Instant price estimate</h2>
+          <motion.div id="calculator" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.2 }}
+            className="rounded-3xl border border-hero-foreground/20 bg-card/95 p-6 text-card-foreground shadow-elegant backdrop-blur-xl sm:p-8">
+            <h2 className="text-2xl font-bold">Instant price estimate</h2>
             <div className="mt-6 space-y-6">
               <div>
                 <div className="mb-3 flex items-center justify-between text-sm font-medium">
@@ -80,49 +95,106 @@ function Index() {
               <Group label="Event type"><Seg options={EVENT_TYPES} value={q.eventType} onChange={(v) => setQ({ ...q, eventType: v })} /></Group>
               <Group label="Dietary preference"><Seg options={DIETS} value={q.diet} onChange={(v) => setQ({ ...q, diet: v })} /></Group>
               <Group label="Meal format"><Seg options={FORMATS} value={q.format} onChange={(v) => setQ({ ...q, format: v })} /></Group>
-
-              <div className="rounded-xl border border-amber/30 bg-accent p-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-accent-foreground">Estimated budget</p>
+              <div className="rounded-xl bg-secondary p-4">
+                <p className="text-xs font-semibold uppercase tracking-wide text-secondary-foreground">Estimated budget</p>
                 <AnimatePresence mode="wait">
                   <motion.div key={`${est.min}-${est.total}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }}>
-                    <p className="mt-1 font-display text-2xl font-semibold">{inr(est.min)} – {inr(est.max)} <span className="text-base font-normal text-muted-foreground">/ plate</span></p>
+                    <p className="mt-1 font-display text-2xl font-bold">{inr(est.min)} – {inr(est.max)} <span className="text-base font-normal text-muted-foreground">/ plate</span></p>
                     <p className="text-sm text-muted-foreground">Total: <span className="font-semibold text-foreground">~{inr(est.total)}</span></p>
                   </motion.div>
                 </AnimatePresence>
               </div>
-              <Button size="lg" className="w-full bg-amber text-amber-foreground hover:bg-amber/90" onClick={() => setOpen(true)}>
+              <Button size="lg" className="w-full bg-gradient-brand shadow-elegant hover:opacity-90" onClick={() => setOpen(true)}>
                 Get Instant Custom Proposal
               </Button>
             </div>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* STATS */}
+      <section className="border-b bg-card">
+        <div className="mx-auto grid max-w-6xl grid-cols-2 gap-6 px-4 py-8 text-center md:grid-cols-4">
+          {[["1,200+", "Events catered"], ["85+", "Partner kitchens"], ["4.8★", "Average rating"], ["2 hrs", "Proposal time"]].map(([n, l], i) => (
+            <motion.div key={l} {...fadeUp} transition={{ duration: 0.5, delay: i * 0.08 }}>
+              <p className="font-display text-3xl font-bold text-gradient-brand">{n}</p>
+              <p className="text-sm text-muted-foreground">{l}</p>
+            </motion.div>
+          ))}
+        </div>
+      </section>
+
+      {/* OCCASIONS */}
+      <section className="mx-auto max-w-6xl px-4 py-20">
+        <motion.div {...fadeUp} className="text-center">
+          <p className="text-sm font-semibold uppercase tracking-widest text-primary">For clients</p>
+          <h2 className="mt-2 text-3xl font-bold sm:text-4xl">Built for every occasion</h2>
+        </motion.div>
+        <div className="mt-12 grid gap-6 md:grid-cols-3">
+          {[
+            [corporate, "Corporate Lunch", "Daily or one-off team meals — packed thalis or office buffets."],
+            [hero, "Wedding Buffet", "Multi-cuisine spreads for up to 500 guests with live counters."],
+            [kitchen, "House Party", "Chef-curated buffets for 20–150 guests, delivered hot."],
+          ].map(([img, t, d], i) => (
+            <motion.button key={t} {...fadeUp} transition={{ duration: 0.6, delay: i * 0.1 }} whileHover={{ y: -8 }}
+              onClick={() => { setQ({ ...q, eventType: t as Quote["eventType"] }); document.getElementById("calculator")?.scrollIntoView({ behavior: "smooth", block: "center" }); }}
+              className="group overflow-hidden rounded-3xl border bg-card text-left shadow-sm transition-shadow hover:shadow-elegant">
+              <div className="aspect-[4/3] overflow-hidden">
+                <img src={img} alt={t} loading="lazy" width={1200} height={912} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110" />
+              </div>
+              <div className="p-6">
+                <h3 className="text-xl font-bold">{t}</h3>
+                <p className="mt-2 text-sm text-muted-foreground">{d}</p>
+                <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-primary">Get a quote <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></span>
+              </div>
+            </motion.button>
+          ))}
+        </div>
+      </section>
+
+      {/* HOW IT WORKS */}
+      <section className="bg-secondary/60 py-20">
+        <div className="mx-auto max-w-6xl px-4">
+          <motion.h2 {...fadeUp} className="text-center text-3xl font-bold sm:text-4xl">How CaterX works</motion.h2>
+          <div className="mt-12 grid gap-6 md:grid-cols-3">
+            {[[Sparkles, "1. Estimate instantly", "Pick guests, menu and format — see your price live."], [CalendarCheck, "2. Get your proposal", "We match a verified kitchen and send a PDF within 2 hours."], [Truck, "3. Enjoy the event", "Hot food, on time, with setup. Pay just 30% to book."]].map(([I, t, d], i) => {
+              const Icon = I as typeof Sparkles;
+              return (
+                <motion.div key={t as string} {...fadeUp} transition={{ duration: 0.5, delay: i * 0.12 }} className="rounded-3xl bg-card p-7 shadow-sm">
+                  <span className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-brand text-primary-foreground shadow-elegant"><Icon className="h-6 w-6" /></span>
+                  <h3 className="mt-5 text-xl font-bold">{t as string}</h3>
+                  <p className="mt-2 text-sm text-muted-foreground">{d as string}</p>
+                </motion.div>
+              );
+            })}
           </div>
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-4 py-16">
-        <h2 className="text-3xl font-semibold">Built for every occasion</h2>
-        <div className="mt-8 grid gap-5 md:grid-cols-3">
-          {[
-            [Building2, "Corporate Lunch", "Daily or one-off team meals, individually packed thali boxes or office buffets."],
-            [PartyPopper, "House Party", "Chef-curated buffets for 20–150 guests, delivered hot with chafing dishes."],
-            [UtensilsCrossed, "Wedding Buffet", "Multi-cuisine spreads for up to 500 guests with live counters and service staff."],
-          ].map(([I, t, d]) => {
-            const Icon = I as typeof Building2;
-            return (
-              <div key={t as string} className="rounded-2xl border bg-card p-6">
-                <Icon className="h-7 w-7 text-primary" />
-                <h3 className="mt-4 text-xl font-semibold">{t as string}</h3>
-                <p className="mt-2 text-sm text-muted-foreground">{d as string}</p>
-              </div>
-            );
-          })}
-        </div>
-        <div className="mt-12 flex flex-col items-start justify-between gap-4 rounded-2xl bg-secondary p-8 sm:flex-row sm:items-center">
-          <div>
-            <h3 className="text-2xl font-semibold text-secondary-foreground">Run a commercial kitchen?</h3>
-            <p className="text-sm text-muted-foreground">Get steady bulk orders without spending on marketing.</p>
+      {/* TESTIMONIAL */}
+      <section className="mx-auto max-w-4xl px-4 py-20 text-center">
+        <motion.div {...fadeUp}>
+          <QuoteIcon className="mx-auto h-10 w-10 text-primary" />
+          <p className="mt-6 font-display text-2xl leading-relaxed sm:text-3xl">"CaterX handled lunch for 300 employees at our annual offsite. Proposal in an hour, food was fantastic."</p>
+          <div className="mt-6 flex justify-center gap-1 text-amber">{Array.from({ length: 5 }).map((_, i) => <Star key={i} className="h-5 w-5 fill-current" />)}</div>
+          <p className="mt-2 text-sm text-muted-foreground">Priya S. · HR Lead, Bengaluru</p>
+        </motion.div>
+      </section>
+
+      {/* PARTNER CTA */}
+      <section className="mx-auto max-w-6xl px-4 pb-20">
+        <motion.div {...fadeUp} className="relative overflow-hidden rounded-3xl text-hero-foreground">
+          <img src={kitchen} alt="Chefs cooking in a commercial kitchen" loading="lazy" width={1200} height={912} className="absolute inset-0 h-full w-full object-cover" />
+          <div className="absolute inset-0 bg-gradient-hero" />
+          <div className="relative max-w-lg p-10 sm:p-14">
+            <p className="text-sm font-semibold uppercase tracking-widest text-primary">For partners</p>
+            <h2 className="mt-2 text-3xl font-bold sm:text-4xl">Run a commercial kitchen?</h2>
+            <p className="mt-3 opacity-85">Get steady bulk orders without spending on marketing. Zero joining fee.</p>
+            <Button size="lg" className="mt-6 bg-gradient-brand shadow-elegant hover:opacity-90" asChild>
+              <Link to="/partners">Become a partner <ArrowRight className="h-4 w-4" /></Link>
+            </Button>
           </div>
-          <Button asChild><Link to="/partners">Become a partner</Link></Button>
-        </div>
+        </motion.div>
       </section>
 
       <LeadModal open={open} onOpenChange={setOpen} quote={q} est={est} />
