@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, BadgeCheck, CalendarCheck, ChefHat, Clock, Quote as QuoteIcon, ShieldCheck, Sparkles, Star, Truck, Users } from "lucide-react";
+import { ArrowRight, BadgeCheck, CalendarCheck, ChefHat, Clock, Quote as QuoteIcon, ShieldCheck, Sparkles, Truck, Users } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
 import { Button } from "@/components/ui/button";
 import { LeadModal } from "@/components/LeadModal";
@@ -115,7 +115,7 @@ function Index() {
       {/* STATS */}
       <section className="border-b bg-card">
         <div className="mx-auto grid max-w-6xl grid-cols-2 gap-6 px-4 py-8 text-center md:grid-cols-4">
-          {[["1,200+", "Events catered"], ["85+", "Partner kitchens"], ["4.8★", "Average rating"], ["2 hrs", "Proposal time"]].map(([n, l], i) => (
+          {[["1,200+", "Events catered"], ["Pending", "Partner kitchens · placeholder"], ["Pending", "Average rating · placeholder"], ["Pending", "Proposal time · placeholder"]].map(([n, l], i) => (
             <motion.div key={l} {...fadeUp} transition={{ duration: 0.5, delay: i * 0.08 }}>
               <p className="font-display text-3xl font-bold text-gradient-brand">{n}</p>
               <p className="text-sm text-muted-foreground">{l}</p>
@@ -175,9 +175,8 @@ function Index() {
       <section className="mx-auto max-w-4xl px-4 py-20 text-center">
         <motion.div {...fadeUp}>
           <QuoteIcon className="mx-auto h-10 w-10 text-primary" />
-          <p className="mt-6 font-display text-2xl leading-relaxed sm:text-3xl">"CaterX handled lunch for 300 employees at our annual offsite. Proposal in an hour, food was fantastic."</p>
-          <div className="mt-6 flex justify-center gap-1 text-amber">{Array.from({ length: 5 }).map((_, i) => <Star key={i} className="h-5 w-5 fill-current" />)}</div>
-          <p className="mt-2 text-sm text-muted-foreground">Priya S. · HR Lead, Bengaluru</p>
+          <p className="mt-6 text-sm font-semibold uppercase tracking-widest text-muted-foreground">Customer review · placeholder</p>
+          <p className="mt-4 font-display text-2xl leading-relaxed sm:text-3xl">A verified customer review will be added when real details are provided.</p>
         </motion.div>
       </section>
 
