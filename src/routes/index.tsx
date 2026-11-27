@@ -5,6 +5,7 @@ import { ArrowRight, BadgeCheck, CalendarCheck, ChefHat, Clock, Quote as QuoteIc
 import { Slider } from "@/components/ui/slider";
 import { Button } from "@/components/ui/button";
 import { LeadModal } from "@/components/LeadModal";
+import { MenuAdvisor } from "@/components/MenuAdvisor";
 import { DIETS, EVENT_TYPES, FORMATS, estimate, inr, type Quote } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 import hero from "@/assets/hero.jpg";
@@ -69,6 +70,9 @@ function Index() {
               <Button size="lg" className="bg-gradient-brand shadow-elegant hover:opacity-90" onClick={() => setOpen(true)}>
                 Get my proposal <ArrowRight className="h-4 w-4" />
               </Button>
+              <Button size="lg" variant="outline" className="border-hero-foreground/40 bg-hero-foreground/10 text-hero-foreground backdrop-blur hover:bg-hero-foreground/20" onClick={() => document.getElementById("menu-planner")?.scrollIntoView({ behavior: "smooth" })}>
+                <Sparkles className="h-4 w-4" /> Plan a menu with AI
+              </Button>
               <Button size="lg" variant="outline" className="border-hero-foreground/40 bg-hero-foreground/10 text-hero-foreground backdrop-blur hover:bg-hero-foreground/20" asChild>
                 <Link to="/partners"><ChefHat className="h-4 w-4" /> I'm a kitchen</Link>
               </Button>
@@ -123,6 +127,11 @@ function Index() {
           ))}
         </div>
       </section>
+
+      <MenuAdvisor onApplyRecommendation={(selection) => {
+        setQ((current) => ({ ...current, ...selection }));
+        document.getElementById("calculator")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }} />
 
       {/* OCCASIONS */}
       <section className="mx-auto max-w-6xl px-4 py-20">
