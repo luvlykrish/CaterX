@@ -11,9 +11,9 @@ const menuRecommendationSchema = z.object({
     name: z.string().min(1).max(100),
     description: z.string().min(1).max(200),
   }).strict()).min(4).max(8),
-  dietaryNotes: z.array(z.string().min(1).max(180)).max(4),
-  practicalNotes: z.array(z.string().min(1).max(180)).max(4),
-  budgetGuidance: z.string().min(1).max(220),
+  dietaryNotes: z.array(z.string().min(1).max(300)).max(4),
+  practicalNotes: z.array(z.string().min(1).max(300)).max(4),
+  budgetGuidance: z.string().min(1).max(320),
 }).strict();
 
 const menuAdvisorInputSchema = z.object({
@@ -63,8 +63,8 @@ export const recommendMenu = createServerFn({ method: "POST" })
               schema: {
                 type: "object",
                 properties: {
-                  headline: { type: "string" },
-                  summary: { type: "string" },
+                  headline: { type: "string", maxLength: 120 },
+                  summary: { type: "string", maxLength: 400 },
                   mealFormat: { type: "string", enum: [...FORMATS] },
                   menu: {
                     type: "array",
@@ -74,16 +74,16 @@ export const recommendMenu = createServerFn({ method: "POST" })
                       type: "object",
                       properties: {
                         course: { type: "string", enum: ["Starter", "Main", "Sides", "Dessert", "Beverage"] },
-                        name: { type: "string" },
-                        description: { type: "string" },
+                        name: { type: "string", maxLength: 100 },
+                        description: { type: "string", maxLength: 200 },
                       },
                       required: ["course", "name", "description"],
                       additionalProperties: false,
                     },
                   },
-                  dietaryNotes: { type: "array", items: { type: "string" }, maxItems: 4 },
-                  practicalNotes: { type: "array", items: { type: "string" }, maxItems: 4 },
-                  budgetGuidance: { type: "string" },
+                  dietaryNotes: { type: "array", items: { type: "string", maxLength: 300 }, maxItems: 4 },
+                  practicalNotes: { type: "array", items: { type: "string", maxLength: 300 }, maxItems: 4 },
+                  budgetGuidance: { type: "string", maxLength: 320 },
                 },
                 required: ["headline", "summary", "mealFormat", "menu", "dietaryNotes", "practicalNotes", "budgetGuidance"],
                 additionalProperties: false,
