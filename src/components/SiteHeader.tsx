@@ -1,6 +1,6 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { ClipboardList, Home, LayoutDashboard, LogIn, LogOut, Menu, Store, User as UserIcon, X } from "lucide-react";
+import { ChefHat, ClipboardList, Home, LayoutDashboard, LogIn, LogOut, Menu, Store, User as UserIcon, X } from "lucide-react";
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
@@ -28,6 +28,7 @@ export function SiteHeader() {
     { to: "/", label: "Home", icon: Home, show: true },
     { to: "/partners", label: "For Kitchens", icon: Store, show: true },
     { to: "/account", label: "My Requests", icon: ClipboardList, show: !!user },
+    { to: "/kitchen", label: "Kitchen dashboard", icon: ChefHat, show: !!user },
     { to: "/admin", label: "Admin", icon: LayoutDashboard, show: isAdmin },
   ].filter((l) => l.show);
 

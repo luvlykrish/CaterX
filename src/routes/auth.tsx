@@ -30,12 +30,23 @@ function AuthPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    const go = async (uid: string) => {
+    const go = async (uid: string, email: string | null) => {
       const { data } = await supabase.from("user_roles").select("role").eq("user_id", uid).eq("role", "admin");
-      nav({ to: data?.length ? "/admin" : "/account", replace: true });
+      if (data?.length) {
+        nav({ to: "/admin", replace: true });
+        return;
+      }
+      if (email) {
+        const { data: kitchens } = await supabase.from("vendors").select("id").eq("owner_email", email.toLowerCase()).limit(1);
+        if (kitchens?.length) {
+          nav({ to: "/kitchen", replace: true });
+          return;
+        }
+      }
+      nav({ to: "/account", replace: true });
     };
-    supabase.auth.getUser().then(({ data }) => { if (data.user) go(data.user.id); });
-    const { data } = supabase.auth.onAuthStateChange((e, s) => { if (e === "SIGNED_IN" && s) setTimeout(() => go(s.user.id), 0); });
+    supabase.auth.getUser().then(({ data }) => { if (data.user) void go(data.user.id, data.user.email ?? null); });
+    const { data } = supabase.auth.onAuthStateChange((e, s) => { if (e === "SIGNED_IN" && s) setTimeout(() => { void go(s.user.id, s.user.email ?? null); }, 0); });
     return () => data.subscription.unsubscribe();
   }, [nav]);
 
@@ -44,7 +55,7 @@ function AuthPage() {
     setBusy(true);
     const res = mode === "in"
       ? await supabase.auth.signInWithPassword({ email, password: pw })
-      : await supabase.auth.signUp({ email, password: pw, options: { emailRedirectTo: `${window.location.origin}/admin` } });
+      : await supabase.auth.signUp({ email, password: pw, options: { emailRedirectTo: `${window.location.origin}/auth` } });
     setBusy(false);
     if (res.error) { toast.error(res.error.message); return; }
     if (mode === "up" && !res.data.session) toast.success("Check your email to confirm your account.");
@@ -58,8 +69,8 @@ function AuthPage() {
   return (
     <main className="mx-auto max-w-md px-4 py-16">
       <div className="rounded-2xl bg-card p-8 shadow-elegant">
-        <h1 className="text-3xl font-semibold">{mode === "in" ? "Owner sign in" : "Create owner account"}</h1>
-        <p className="mt-2 text-sm text-muted-foreground">The first account created becomes the platform owner.</p>
+        <h1 className="text-3xl font-semibold">{mode === "in" ? "Sign in to CaterX" : "Create your CaterX account"}</h1>
+        <p className="mt-2 text-sm text-muted-foreground">Sign in to manage catering requests or your kitchen account.</p>
         <Button variant="outline" className="mt-6 w-full" onClick={google}>Continue with Google</Button>
         <div className="my-5 text-center text-xs text-muted-foreground">or</div>
         <form onSubmit={submit} className="grid gap-4">

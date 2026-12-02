@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { CheckCircle2, IndianRupee, Loader2, TrendingUp, Wallet } from "lucide-react";
@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { useSessionUser } from "@/hooks/use-session";
 import kitchen from "@/assets/kitchen.jpg";
 
 export const Route = createFileRoute("/partners")({
@@ -24,6 +25,7 @@ export const Route = createFileRoute("/partners")({
 });
 
 function Partners() {
+  const { user, ready } = useSessionUser();
   const [f, setF] = useState({ kitchen: "", city: "", fssai: "", capacity: "", price: "", phone: "" });
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
@@ -31,10 +33,12 @@ function Partners() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!/^\d{14}$/.test(f.fssai)) { toast.error("FSSAI license number must be 14 digits"); return; }
+    if (!user?.email) { toast.error("Sign in before applying as a kitchen"); return; }
     setBusy(true);
     const { error } = await supabase.from("vendors").insert({
       kitchen_name: f.kitchen.trim(), city: f.city.trim(), fssai: f.fssai,
       capacity: Number(f.capacity), price_per_plate: Number(f.price), phone: f.phone.trim() || null,
+      owner_email: user.email.toLowerCase(),
     });
     setBusy(false);
     if (error) { toast.error("Could not submit. Please try again."); return; }
@@ -65,7 +69,15 @@ function Partners() {
         </div>
       </div>
       <div className="h-fit rounded-3xl bg-card p-6 shadow-elegant sm:p-8 lg:sticky lg:top-24">
-        {done ? (
+        {!ready ? (
+          <div className="py-10 text-center text-muted-foreground">Checking your account…</div>
+        ) : !user ? (
+          <div className="py-8 text-center">
+            <h2 className="text-2xl font-semibold">Sign in to apply</h2>
+            <p className="mt-2 text-sm text-muted-foreground">Your kitchen application will be linked to your CaterX account, so you can manage your rate after approval.</p>
+            <Button asChild size="lg" className="mt-6 bg-gradient-brand shadow-elegant hover:opacity-90"><Link to="/auth">Sign in or create an account</Link></Button>
+          </div>
+        ) : done ? (
           <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="py-10 text-center">
             <CheckCircle2 className="mx-auto h-14 w-14 text-primary" />
             <h2 className="mt-4 text-2xl font-semibold">Application received</h2>
@@ -74,6 +86,7 @@ function Partners() {
         ) : (
           <form onSubmit={submit} className="grid gap-4">
             <h2 className="text-2xl font-semibold">Kitchen signup</h2>
+            <p className="text-sm text-muted-foreground">Linked to {user.email}. You can manage your plate rate once approved.</p>
             <F label="Kitchen name"><Input required maxLength={100} value={f.kitchen} onChange={set("kitchen")} /></F>
             <div className="grid gap-4 sm:grid-cols-2">
               <F label="City"><Input required maxLength={60} value={f.city} onChange={set("city")} /></F>

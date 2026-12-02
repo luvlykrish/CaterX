@@ -15,6 +15,13 @@
       "when": 1792065671716,
       "tag": "0001_admin_email_vendor_approval_assignment",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796195655508,
+      "tag": "0002_kitchen_owner_rates",
+      "breakpoints": true
     }
   ]
 }

@@ -34,6 +34,7 @@ export type Database = {
           user_id: string | null
           whatsapp_optin: boolean
         }
+        ComputedFields: never
         Insert: {
           assigned_vendor_id?: string | null
           business_name?: string | null
@@ -88,6 +89,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -108,10 +110,12 @@ export type Database = {
           fssai: string
           id: string
           kitchen_name: string
+          owner_email: string | null
           phone: string | null
           price_per_plate: number
           status: string
         }
+        ComputedFields: never
         Insert: {
           capacity: number
           city: string
@@ -119,6 +123,7 @@ export type Database = {
           fssai: string
           id?: string
           kitchen_name: string
+          owner_email?: string | null
           phone?: string | null
           price_per_plate: number
           status?: string
@@ -130,6 +135,7 @@ export type Database = {
           fssai?: string
           id?: string
           kitchen_name?: string
+          owner_email?: string | null
           phone?: string | null
           price_per_plate?: number
           status?: string

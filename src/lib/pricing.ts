@@ -30,7 +30,7 @@ export function estimate(q: Quote) {
   return { min, max, total };
 }
 
-/** Target payout to partner kitchen: ~78% of retail minimum. */
-export const payoutFor = (priceMin: number) => Math.round((priceMin * 0.78) / 10) * 10;
+/** Kitchen cost uses the kitchen's listed rate for every guest. */
+export const kitchenCost = (pricePerPlate: number, guests: number) => pricePerPlate * guests;
 
 export const inr = (n: number) => "₹" + n.toLocaleString("en-IN");

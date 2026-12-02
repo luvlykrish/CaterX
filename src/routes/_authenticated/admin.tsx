@@ -2,13 +2,14 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { CalendarDays, Check, ChefHat, Copy, X, MapPin, Megaphone, Phone, Users } from "lucide-react";
+import { CalendarDays, Check, ChefHat, Copy, Link2, X, MapPin, Megaphone, Phone, Users } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { inr, payoutFor } from "@/lib/pricing";
+import { Input } from "@/components/ui/input";
+import { inr, kitchenCost } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/admin")({
@@ -65,6 +66,7 @@ function Admin() {
   });
 
   const [vTab, setVTab] = useState<"pending" | "approved" | "rejected">("pending");
+  const [ownerEmailDrafts, setOwnerEmailDrafts] = useState<Record<string, string>>({});
   const approved = (vendors.data ?? []).filter((v) => v.status === "approved");
 
   const setStatus = async (id: string, status: string) => {
@@ -91,8 +93,21 @@ function Admin() {
     qc.invalidateQueries({ queryKey: ["vendors"] });
   };
 
+  const saveOwnerEmail = async (id: string) => {
+    const current = vendors.data?.find((vendor) => vendor.id === id);
+    const ownerEmail = (ownerEmailDrafts[id] ?? current?.owner_email ?? "").trim().toLowerCase();
+    if (ownerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail)) {
+      toast.error("Enter a valid kitchen owner's sign-in email");
+      return;
+    }
+    const { error } = await supabase.from("vendors").update({ owner_email: ownerEmail || null }).eq("id", id);
+    if (error) { toast.error("Could not link owner: " + error.message); return; }
+    toast.success(ownerEmail ? "Kitchen account linked" : "Kitchen account unlinked");
+    qc.invalidateQueries({ queryKey: ["vendors"] });
+  };
+
   const broadcast = async (l: NonNullable<typeof leads.data>[number]) => {
-    const msg = `🍽️ New Order: ${l.guests} Pax ${l.diet === "Pure Veg" ? "Veg" : "Non-Veg"} ${l.meal_format} (${l.event_type}) on ${fmtDate(l.event_date)}.\n📍 ${l.location}\n💰 Target Payout: ${inr(payoutFor(l.price_min))}/plate\nReply YES to accept.`;
+    const msg = `🍽️ New Order: ${l.guests} Pax ${l.diet === "Pure Veg" ? "Veg" : "Non-Veg"} ${l.meal_format} (${l.event_type}) on ${fmtDate(l.event_date)}.\n📍 ${l.location}\n💰 Your current CaterX kitchen rate will be used. Review your rate in the kitchen dashboard before accepting.\nReply YES to accept.`;
     await navigator.clipboard.writeText(msg).catch(() => {});
     window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
     toast.success("RFQ copied & opened in WhatsApp");
@@ -135,6 +150,7 @@ function Admin() {
             <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
               {list.map((l) => {
                 const m = meta(l.status);
+                const assignedVendor = (vendors.data ?? []).find((vendor) => vendor.id === l.assigned_vendor_id);
                 return (
                   <motion.div layout key={l.id} className="flex flex-col rounded-2xl border bg-card p-5">
                     <div className="flex items-start justify-between gap-2">
@@ -152,9 +168,11 @@ function Admin() {
                     </div>
                     <div className="mt-4 rounded-lg bg-muted p-3 text-sm">
                       <p className="text-xs text-muted-foreground">{l.diet} · {l.meal_format}</p>
-                      <div className="mt-1 flex justify-between">
-                        <span>Retail <b>{inr(l.price_min)}–{inr(l.price_max)}</b></span>
-                        <span className="text-primary">Payout <b>{inr(payoutFor(l.price_min))}</b></span>
+                      <div className="mt-1 grid gap-1">
+                        <span>Retail estimate <b>{inr(l.price_min)}–{inr(l.price_max)}</b>/plate</span>
+                        <span className="text-primary">Kitchen cost {assignedVendor
+                          ? <b>{inr(assignedVendor.price_per_plate)}/plate · {inr(kitchenCost(assignedVendor.price_per_plate, l.guests))} total</b>
+                          : <b>Assign a kitchen to calculate</b>}</span>
                       </div>
                     </div>
                     <div className="mt-4">
@@ -197,7 +215,17 @@ function Admin() {
                   <p className="mt-3 font-semibold">{v.kitchen_name}</p>
                   <p className="text-sm text-muted-foreground">{v.city} · FSSAI {v.fssai}</p>
                   <div className="mt-3 flex justify-between text-sm"><span>{v.capacity} plates/day</span><b>{inr(v.price_per_plate)}/plate</b></div>
-                  {v.phone && <button className="mt-3 flex items-center gap-1 text-xs text-primary" onClick={() => { navigator.clipboard.writeText(v.phone!); toast.success("Copied"); }}><Copy className="h-3 w-3" />{v.phone}</button>}
+                  {v.phone && <button className="mt-3 flex items-center gap-1 text-xs text-primary" onClick={() => { navigator.clipboard.writeText(v.phone ?? ""); toast.success("Copied"); }}><Copy className="h-3 w-3" />{v.phone}</button>}
+                  <div className="mt-4 grid gap-2">
+                    <Input
+                      type="email"
+                      aria-label={`Kitchen account email for ${v.kitchen_name}`}
+                      placeholder="Kitchen owner's sign-in email"
+                      value={ownerEmailDrafts[v.id] ?? v.owner_email ?? ""}
+                      onChange={(event) => setOwnerEmailDrafts((drafts) => ({ ...drafts, [v.id]: event.target.value }))}
+                    />
+                    <Button size="sm" variant="outline" onClick={() => saveOwnerEmail(v.id)}><Link2 className="h-4 w-4" />Save kitchen account</Button>
+                  </div>
                   <div className="mt-4 flex gap-2">
                     {v.status !== "approved" && <Button size="sm" className="flex-1" onClick={() => reviewVendor(v.id, "approved")}><Check className="h-4 w-4" /> Approve</Button>}
                     {v.status !== "rejected" && <Button size="sm" variant="outline" className="flex-1" onClick={() => reviewVendor(v.id, "rejected")}><X className="h-4 w-4" /> Reject</Button>}
