@@ -39,7 +39,7 @@ function Partners() {
       kitchen_name: f.kitchen.trim(), city: f.city.trim(), fssai: f.fssai,
       capacity: Number(f.capacity), price_per_plate: Number(f.price), phone: f.phone.trim() || null,
       owner_email: user.email.toLowerCase(),
-    });
+    }).select("id").single();
     setBusy(false);
     if (error) { toast.error("Could not submit. Please try again."); return; }
     setDone(true);
@@ -57,7 +57,7 @@ function Partners() {
         <h1 className="mt-2 text-4xl font-bold leading-tight sm:text-5xl">Partner With Us to Grow Your Commercial Kitchen</h1>
         <p className="mt-4 text-lg text-muted-foreground">We bring you pre-qualified bulk orders from offices and families. You cook — we handle sales, customer support and collections.</p>
         <div className="mt-8 grid gap-4">
-          {[[TrendingUp, "Fill idle capacity", "Average partner adds 40+ bulk orders a month."], [Wallet, "Assured payouts", "Payment within 48 hours of delivery."], [IndianRupee, "Zero joining fee", "No listing charges, no commissions upfront."]].map(([I, t, d]) => {
+          {[[TrendingUp, "Fill idle capacity", "Access bulk catering requests from offices and families."], [Wallet, "Set your plate rate", "Choose and update your own rate after approval."], [IndianRupee, "Clear event costs", "Your listed plate rate is used directly to calculate kitchen cost."]].map(([I, t, d]) => {
             const Icon = I as typeof Wallet;
             return (
               <div key={t as string} className="flex gap-4 rounded-xl border bg-card p-4">

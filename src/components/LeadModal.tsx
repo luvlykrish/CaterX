@@ -71,7 +71,7 @@ export function LeadModal({ open, onOpenChange, quote, est }: Props) {
             <CheckCircle2 className="mx-auto h-14 w-14 text-primary" />
             <h3 className="mt-4 text-2xl font-semibold">Your proposal is ready</h3>
             <p className="mt-2 text-sm text-muted-foreground">
-              Our team will confirm a partner kitchen within 2 hours.
+              Our team will confirm a partner kitchen after reviewing your event details.
             </p>
             <Button className="mt-6" onClick={() => downloadProposal(done)}>
               <Download className="h-4 w-4" /> Download PDF Proposal

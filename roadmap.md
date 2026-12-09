@@ -1,3 +1,3 @@
-- [ ] Add owner-linked kitchen dashboard with approved kitchen rate editing and assigned-lead visibility.
-- [ ] Replace fixed payout math with actual kitchen rate and per-lead total cost.
-- [ ] Validate access boundaries, pricing, preview build, and routing; commit the finished change.
+- [x] Add owner-linked kitchen dashboard with approved kitchen rate editing and assigned-lead visibility.
+- [x] Replace fixed payout math with actual kitchen rate and per-lead total cost.
+- [x] Validate access boundaries, pricing, preview build, and routing; commit the finished change.

@@ -54,7 +54,7 @@ export async function downloadProposal(d: ProposalData) {
   doc.setTextColor(100, 116, 139);
   doc.text(
     doc.splitTextToSize(
-      "Includes FSSAI-licensed partner kitchen, packaging/buffet setup and delivery. A 30% deposit confirms your booking. Final menu is shared within 2 hours.",
+      "Includes FSSAI-licensed partner kitchen, packaging/buffet setup and delivery. A 30% deposit confirms your booking. Final menu is shared after the kitchen and event details are confirmed.",
       178,
     ),
     16,

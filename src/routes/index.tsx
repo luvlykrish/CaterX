@@ -78,7 +78,7 @@ function Index() {
               </Button>
             </div>
             <ul className="mt-8 grid gap-3 text-sm sm:grid-cols-2">
-              {[[ShieldCheck, "FSSAI-licensed partners"], [Clock, "Proposal in under 2 hours"], [Truck, "Delivery & buffet setup"], [BadgeCheck, "Only 30% deposit to book"]].map(([I, t]) => {
+              {[[ShieldCheck, "FSSAI-licensed partners"], [Clock, "Proposal tailored to your event"], [Truck, "Delivery & buffet setup"], [BadgeCheck, "Only 30% deposit to book"]].map(([I, t]) => {
                 const Icon = I as typeof ShieldCheck;
                 return <li key={t as string} className="flex items-center gap-2"><Icon className="h-4 w-4 text-primary" />{t as string}</li>;
               })}
@@ -166,7 +166,7 @@ function Index() {
         <div className="mx-auto max-w-6xl px-4">
           <motion.h2 {...fadeUp} className="text-center text-3xl font-bold sm:text-4xl">How CaterX works</motion.h2>
           <div className="mt-12 grid gap-6 md:grid-cols-3">
-            {[[Sparkles, "1. Estimate instantly", "Pick guests, menu and format — see your price live."], [CalendarCheck, "2. Get your proposal", "We match a verified kitchen and send a PDF within 2 hours."], [Truck, "3. Enjoy the event", "Hot food, on time, with setup. Pay just 30% to book."]].map(([I, t, d], i) => {
+            {[[Sparkles, "1. Estimate instantly", "Pick guests, menu and format — see your price live."], [CalendarCheck, "2. Get your proposal", "We match your needs with a verified kitchen and prepare a PDF proposal."], [Truck, "3. Enjoy the event", "Hot food, on time, with setup. Pay just 30% to book."]].map(([I, t, d], i) => {
               const Icon = I as typeof Sparkles;
               return (
                 <motion.div key={t as string} {...fadeUp} transition={{ duration: 0.5, delay: i * 0.12 }} className="rounded-3xl bg-card p-7 shadow-sm">
