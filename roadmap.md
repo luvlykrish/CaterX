@@ -5,7 +5,7 @@
 - [x] Replace Supabase auth with secure custom email/password sessions and owner-role enforcement.
 - [x] Validate MongoDB connectivity, production build, routing, and existing tests.
 - [x] Update the header with a live profile dropdown and logout action after login.
-- [x] Replace Lovable menu AI with OpenAI API support and a built-in menu fallback.
+- [x] Replace the menu AI with OpenAI API support and a built-in menu fallback.
 - [x] Add partner FSSAI licence, validity, official evidence and business comparison fields.
 - [x] Add admin FSSAI compare-and-verify workflow with verification date and evidence storage.
 - [x] Require verified FSSAI evidence before an admin can approve a kitchen.
