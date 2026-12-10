@@ -77,7 +77,7 @@ function AuthPage() {
     <main className="mx-auto max-w-md px-4 py-16">
       <div className="rounded-2xl bg-card p-8 shadow-elegant">
         <h1 className="text-3xl font-semibold">{mode === "in" ? "Sign in to CaterX" : "Create your CaterX account"}</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Sign in to manage catering requests or your kitchen account.</p>
+        <p className="mt-2 text-sm text-muted-foreground">Sign in to manage catering requests or your caterer account.</p>
         <form onSubmit={submit} className="mt-6 grid gap-4">
           <div className="grid gap-1.5"><Label>Email</Label><Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></div>
           <div className="grid gap-1.5"><Label>Password</Label><Input type="password" required minLength={8} value={pw} onChange={(e) => setPw(e.target.value)} /></div>

@@ -21,7 +21,7 @@ export const Route = createFileRoute("/_authenticated/account")({
   component: Account,
 });
 
-const LABEL: Record<string, string> = { new: "Received", broadcasted: "Finding kitchen", assigned: "Kitchen assigned", deposit: "Deposit paid", completed: "Completed" };
+const LABEL: Record<string, string> = { new: "Received", broadcasted: "Finding caterer", assigned: "Caterer assigned", deposit: "Deposit paid", completed: "Completed" };
 
 function Account() {
   const qc = useQueryClient();

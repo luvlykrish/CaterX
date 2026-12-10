@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
-import { inr, kitchenCost } from "@/lib/pricing";
+import { inr, kitchenCost, listedRateFor, SETUP_LABEL } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 import { useSessionUser } from "@/hooks/use-session";
 import { getAdminData, updateLeadStatus, assignLead, sendBidToCustomer, sendLeadRfq, reviewVendor as reviewMongoVendor } from "@/lib/mongo-data.functions";
@@ -17,7 +17,7 @@ export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({
     meta: [
       { title: "Partner Board — CaterX Admin" },
-      { name: "description", content: "Manage incoming catering leads and broadcast RFQs to partner kitchens." },
+      { name: "description", content: "Manage incoming catering leads and broadcast RFQs to partner caterers." },
       { property: "og:title", content: "Partner Board — CaterX" },
       { property: "og:description", content: "Owner lead management dashboard." },
       { property: "og:type", content: "website" },
@@ -31,7 +31,7 @@ export const Route = createFileRoute("/_authenticated/admin")({
 const STATUSES = [
   { v: "new", l: "New Lead", c: "bg-secondary text-secondary-foreground" },
   { v: "broadcasted", l: "Broadcasted", c: "bg-accent text-accent-foreground" },
-  { v: "assigned", l: "Vendor Assigned", c: "bg-primary/15 text-primary" },
+  { v: "assigned", l: "Caterer Assigned", c: "bg-primary/15 text-primary" },
   { v: "deposit", l: "30% Deposit Paid", c: "bg-amber text-amber-foreground" },
   { v: "completed", l: "Completed", c: "bg-muted text-muted-foreground" },
 ] as const;
@@ -70,7 +70,7 @@ function Admin() {
 
   const setStatus = async (id: string, status: string) => {
     const lead = leads.data?.find((l) => l.id === id);
-    if (status === "assigned" && !lead?.assigned_vendor_id) { toast.error("Pick a kitchen in 'Assign kitchen' first"); return; }
+    if (status === "assigned" && !lead?.assigned_vendor_id) { toast.error("Pick a caterer and click 'Assign' first"); return; }
     const token = localStorage.getItem("caterx_session_token");
     const result = await updateLeadStatus({ data: { token, id, status: status as "new" | "broadcasted" | "assigned" | "deposit" | "completed", assigned_vendor_id: lead?.assigned_vendor_id } }).catch(() => null);
     if (!result?.success) { toast.error("Update failed"); return; }
@@ -98,7 +98,7 @@ function Admin() {
     const digits = String(l.phone).replace(/\D/g, "");
     const number = digits.length === 10 ? `91${digits}` : digits;
     const approval = l.bid_approval;
-    const msg = `Hi ${l.contact_name}, a CaterX partner kitchen has quoted ${inr(approval.bid_per_plate)}/plate (${inr(approval.bid_total)} total) for your ${l.guests}-guest event, which is above the listed rate. Approve or decline it under My Requests: ${window.location.origin}/account`;
+    const msg = `Hi ${l.contact_name}, a CaterX partner caterer has quoted ${inr(approval.bid_per_plate)}/plate (${inr(approval.bid_total)} total) for your ${l.guests}-guest event, which is above the listed rate. Approve or decline it under My Requests: ${window.location.origin}/account`;
     window.open(`https://wa.me/${number}?text=${encodeURIComponent(msg)}`, "_blank");
   };
 
@@ -111,23 +111,24 @@ function Admin() {
     const token = localStorage.getItem("caterx_session_token");
     const result = await reviewMongoVendor({ data: { token, id, status } }).catch(() => null);
     if (!result?.success) { toast.error("Update failed"); return; }
-    toast.success(status === "approved" ? "Kitchen approved" : status === "rejected" ? "Kitchen rejected" : "Moved to pending");
+    toast.success(status === "approved" ? "Caterer approved" : status === "rejected" ? "Caterer rejected" : "Moved to pending");
     qc.invalidateQueries({ queryKey: ["admin-data"] });
   };
 
   const saveOwnerEmail = async (id: string) => {
     const current = vendors.data?.find((vendor) => vendor.id === id);
     const ownerEmail = (ownerEmailDrafts[id] ?? current?.owner_email ?? "").trim().toLowerCase();
-    if (ownerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail)) { toast.error("Enter a valid kitchen owner's sign-in email"); return; }
+    if (ownerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail)) { toast.error("Enter a valid caterer owner's sign-in email"); return; }
     const token = localStorage.getItem("caterx_session_token");
     const result = await reviewMongoVendor({ data: { token, id, status: current?.status ?? "pending", owner_email: ownerEmail || null } }).catch(() => null);
     if (!result?.success) { toast.error("Could not link owner"); return; }
-    toast.success(ownerEmail ? "Kitchen account linked" : "Kitchen account unlinked");
+    toast.success(ownerEmail ? "Caterer account linked" : "Caterer account unlinked");
     qc.invalidateQueries({ queryKey: ["admin-data"] });
   };
 
   const broadcast = async (l: NonNullable<typeof leads.data>[number]) => {
-    const msg = `🍽️ New Order: ${l.guests} Pax ${l.diet === "Pure Veg" ? "Veg" : "Non-Veg"} ${l.meal_format} (${l.event_type}) on ${fmtDate(l.event_date)}.\n📍 ${l.location}\n💰 Your current CaterX kitchen rate will be used. Review your rate in the kitchen dashboard before accepting.\nReply YES to accept.`;
+    const menuText = l.menu ? `\n🥘 Requested menu: ${l.menu.headline}\n${l.menu.items.map((item: { course: string; name: string }) => `• ${item.course}: ${item.name}`).join("\n")}` : "";
+    const msg = `🍽️ New Order: ${l.guests} Pax ${l.diet === "Pure Veg" ? "Veg" : "Non-Veg"} ${l.meal_format} (${l.event_type}) on ${fmtDate(l.event_date)}.\n📍 ${l.location}${menuText}\n💰 Your current CaterX caterer rate will be used. Review your rate in the caterer dashboard before accepting.\nReply YES to accept.`;
     await navigator.clipboard.writeText(msg).catch(() => {});
     window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
     toast.success("RFQ copied & opened in WhatsApp");
@@ -165,11 +166,11 @@ function Admin() {
 
   const sendRfqToKitchens = async (leadId: string) => {
     const vendorIds = rfqVendorIds[leadId] ?? [];
-    if (!vendorIds.length) { toast.error("Select at least one verified kitchen"); return; }
+    if (!vendorIds.length) { toast.error("Select at least one verified caterer"); return; }
     const token = localStorage.getItem("caterx_session_token");
     const result = await sendLeadRfq({ data: { token, leadId, vendorIds } }).catch(() => null);
     if (!result?.success) { toast.error("Could not send RFQ"); return; }
-    toast.success(`RFQ sent to ${result.invitedVendorIds.length} kitchen(s)`);
+    toast.success(`RFQ sent to ${result.invitedVendorIds.length} caterer(s)`);
     qc.invalidateQueries({ queryKey: ["admin-data"] });
   };
 
@@ -192,7 +193,7 @@ function Admin() {
           <p className="text-muted-foreground">{leads.data?.length ?? 0} leads · pipeline {inr(pipeline)}</p>
         </div>
         <Tabs value={view} onValueChange={(v) => setView(v as "leads" | "vendors")}>
-          <TabsList><TabsTrigger value="leads">Leads</TabsTrigger><TabsTrigger value="vendors">Kitchens{(vendors.data ?? []).some((v) => v.status === "pending") && <span className="ml-1.5 rounded-full bg-amber px-1.5 text-[10px] text-amber-foreground">{(vendors.data ?? []).filter((v) => v.status === "pending").length}</span>}</TabsTrigger></TabsList>
+          <TabsList><TabsTrigger value="leads">Leads</TabsTrigger><TabsTrigger value="vendors">Caterers{(vendors.data ?? []).some((v) => v.status === "pending") && <span className="ml-1.5 rounded-full bg-amber px-1.5 text-[10px] text-amber-foreground">{(vendors.data ?? []).filter((v) => v.status === "pending").length}</span>}</TabsTrigger></TabsList>
         </Tabs>
       </div>
 
@@ -226,20 +227,32 @@ function Admin() {
                       <Info icon={Phone} v={l.phone} className="col-span-2" />
                     </div>
                     <div className="mt-4 rounded-lg bg-muted p-3 text-sm">
-                      <p className="text-xs text-muted-foreground">{l.diet} · {l.meal_format}</p>
+                      <p className="text-xs text-muted-foreground">{l.diet} · {l.meal_format} · {SETUP_LABEL[l.setup === "all_setup" ? "all_setup" : "food"]}</p>
+                      {l.menu && (
+                        <div className="mt-2 rounded-md border border-border bg-background p-2">
+                          <p className="text-xs font-medium">🥘 Requested menu: {l.menu.headline}</p>
+                          <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+                            {l.menu.items.map((item: { course: string; name: string }, i: number) => (
+                              <li key={i}><b>{item.course}:</b> {item.name}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
                       <div className="mt-1 grid gap-1">
                         <span>Retail estimate <b>{inr(l.price_min)}–{inr(l.price_max)}</b>/plate</span>
-                        <span className="text-primary">Kitchen cost {l.selected_bid_per_plate
+                        <span className="text-primary">Caterer cost {l.selected_bid_per_plate
                           ? <b>{inr(l.selected_bid_per_plate)} / plate · {inr(l.kitchen_cost)} total</b>
                           : assignedVendor
-                            ? <b>{inr(assignedVendor.price_per_plate)}/plate · {inr(kitchenCost(assignedVendor.price_per_plate, l.guests))} total</b>
-                            : <b>Waiting for accepted kitchen bids</b>}</span>
+                            ? (listedRateFor(assignedVendor, l.setup) == null
+                                ? <b>No rate set for this setup</b>
+                                : <b>{inr(listedRateFor(assignedVendor, l.setup) as number)}/plate · {inr(kitchenCost(listedRateFor(assignedVendor, l.setup) as number, l.guests))} total</b>)
+                            : <b>Waiting for accepted caterer bids</b>}</span>
                         {l.commission_amount != null && <span>Commission ({l.commission_percent}%): <b>{inr(l.commission_amount)}</b> · {l.settlement_status ?? "pending"}</span>}
                       </div>
                     </div>
                     <div className="mt-4 grid gap-3 rounded-lg border p-3">
-                      <p className="text-sm font-semibold">Send RFQ to verified kitchens</p>
-                      {approved.filter((v) => v.fssai_verification_status === "verified").length === 0 && <p className="text-xs text-muted-foreground">No FSSAI-verified approved kitchens yet.</p>}
+                      <p className="text-sm font-semibold">Send RFQ to verified caterers</p>
+                      {approved.filter((v) => v.fssai_verification_status === "verified").length === 0 && <p className="text-xs text-muted-foreground">No FSSAI-verified approved caterers yet.</p>}
                       {approved.filter((v) => v.fssai_verification_status === "verified").map((v) => (
                         <label key={v.id} className="flex items-center gap-2 text-sm">
                           <input type="checkbox" checked={(rfqVendorIds[l.id] ?? []).includes(v.id)} onChange={(e) => setRfqVendorIds((drafts) => ({ ...drafts, [l.id]: e.target.checked ? [...(drafts[l.id] ?? []), v.id] : (drafts[l.id] ?? []).filter((id) => id !== v.id) }))} />
@@ -249,11 +262,12 @@ function Admin() {
                       <Button size="sm" variant="outline" disabled={CONFIRMED_STATUSES.includes(l.status) || !(rfqVendorIds[l.id]?.length)} onClick={() => void sendRfqToKitchens(l.id)}><Megaphone className="h-4 w-4" /> Send RFQ</Button>
                     </div>
                     <div className="mt-3 grid gap-2 rounded-lg border p-3">
-                      <p className="text-sm font-semibold">Kitchen bids</p>
+                      <p className="text-sm font-semibold">Caterer bids</p>
                       {(l.vendor_bids ?? []).filter((bid: any) => bid.response === "accepted").length === 0 ? (
-                        <p className="text-xs text-muted-foreground">Waiting for kitchen acceptance and bids.</p>
+                        <p className="text-xs text-muted-foreground">Waiting for caterer acceptance and bids.</p>
                       ) : (l.vendor_bids ?? []).filter((bid: any) => bid.response === "accepted").map((bid: any) => {
-                        const listedRate = vendors.data?.find((v: any) => v.id === bid.vendor_id)?.price_per_plate;
+                        const bidVendor = vendors.data?.find((v: any) => v.id === bid.vendor_id);
+                        const listedRate = bidVendor ? (listedRateFor(bidVendor, l.setup) ?? undefined) : undefined;
                         const aboveListedRate = listedRate !== undefined && bid.bid_per_plate > listedRate;
                         const approval = l.bid_approval?.vendor_id === bid.vendor_id ? l.bid_approval : null;
                         const confirmed = CONFIRMED_STATUSES.includes(l.status);
@@ -281,7 +295,7 @@ function Admin() {
                         );
                       })}
                     </div>
-                    {l.assigned_vendor_id && <p className="mt-2 text-xs text-primary">Kitchen confirmed{l.bid_approval?.status === "approved" ? " after customer approval" : ""}.</p>}
+                    {l.assigned_vendor_id && <p className="mt-2 text-xs text-primary">Caterer confirmed{l.bid_approval?.status === "approved" ? " after customer approval" : ""}.</p>}
                     <div className="mt-2 flex gap-2">
                       <Button size="sm" className="flex-1" disabled={CONFIRMED_STATUSES.includes(l.status)} onClick={() => broadcast(l)}>
                         <Megaphone className="h-4 w-4" /> Share WhatsApp RFQ
@@ -345,7 +359,7 @@ function Admin() {
                   )}
                 </motion.div>
               ))}
-              {(vendors.data ?? []).filter((v) => v.status === vTab).length === 0 && <p className="col-span-full py-10 text-center text-muted-foreground">No {vTab} kitchens.</p>}
+              {(vendors.data ?? []).filter((v) => v.status === vTab).length === 0 && <p className="col-span-full py-10 text-center text-muted-foreground">No {vTab} caterers.</p>}
             </div>
           </motion.div>
         )}

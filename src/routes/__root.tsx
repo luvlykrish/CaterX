@@ -119,7 +119,7 @@ function SiteFooter() {
           <span className="font-semibold text-hero-foreground">We are working in:</span> {stats.cities.join(" · ")}
         </p>
       )}
-      <p className="mt-4 text-xs opacity-70">© 2026 CaterX · FSSAI-verified partner kitchens</p>
+      <p className="mt-4 text-xs opacity-70">© 2026 CaterX · FSSAI-verified partner caterers</p>
     </footer>
   );
 }

@@ -3,7 +3,7 @@
 Act as a Principal Full-Stack Engineer and UX Designer. Build a modern, high-converting B2B & Event Catering Arbitrage Web Application called "CaterConnect". 
 
 DESIGN SYSTEM & THEME:
-- Clean, premium corporate identity using Emerald Green (#059669), Warm Amber (#D97706), and Light Slate Gray background (#F8FAFC).
+- Clean, premium corporate identity using Rose primary (#E41062), deep Plum hero (#4A1034), Warm Amber accent (#EB9254), and a soft blush background. The proposal PDF uses the same palette.
 - Mobile-first responsive layout with Tailwind CSS and Lucide React icons.
 
 CORE FEATURES & PAGES:
@@ -18,7 +18,8 @@ CORE FEATURES & PAGES:
 2. LEAD CAPTURE & WHATSAPP INTEGRATION:
 - Lead Modal fields: Contact Name, Business Name (Optional), Phone Number (WhatsApp), Event Date, Delivery Location.
 - Include a checkbox: "Send quotation via WhatsApp immediately".
-- Form submission should save the lead to a Supabase table (`leads`) and generate a downloadable PDF proposal layout.
+- Form submission should save the lead to MongoDB (`leads` collection) and generate a downloadable PDF proposal layout. If the customer applied an AI menu, the menu (headline, format, course-by-course dishes) is attached to the lead, shown in the PDF, the caterer dashboard, the admin lead list, and the RFQ WhatsApp message. The menu stays attached if guests or event type change, and the customer can remove it in the modal.
+- The AI menu planner returns three options in the chosen format (Thali Box or Full Buffet). The customer can edit, add, or delete dishes before applying. The event description is analysed only when `OPENAI_API_KEY` is set on the server; otherwise standard menus are shown with a notice.
 
 3. VENDOR / CATERER PARTNER BOARD (ADMIN VIEW):
 - Create a protected `/admin` route for the platform owner (Me).
@@ -27,13 +28,13 @@ CORE FEATURES & PAGES:
 - Track lead status badges: [New Lead], [Broadcasted], [Vendor Assigned], [30% Deposit Paid], [Completed].
 
 4. VENDOR LANDING / ONBOARDING PAGE (`/partners`):
-- A dedicated page for local kitchens titled "Partner With Us to Grow Your Commercial Kitchen".
-- Simple signup form collecting: Kitchen Name, City, FSSAI License Number, Daily Cooking Capacity, Sample Price per Plate.
+- A dedicated page for local caterers titled "Partner With Us to Grow Your Commercial Caterer".
+- Simple signup form collecting: Caterer Name, City, FSSAI License Number, Daily Cooking Capacity, Sample Price per Plate (₹), and a Price per Plate (₹) with an "Inclusive all setup" checkbox: ticked means the price covers food + counters + service boy, unticked means food only.
 
 TECH STACK TO USE:
 - React + TypeScript + Tailwind CSS
 - Lucide React Icons
-- Supabase Client Integration for Lead Storage & Auth
+- MongoDB Client Integration for Lead Storage & Auth
 - Framer Motion for smooth tab transitions and calculator updates.
 
 Build the complete application layout with sample data for demonstration.

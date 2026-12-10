@@ -4,21 +4,28 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, BadgeCheck, CalendarCheck, ChefHat, Clock, Quote as QuoteIcon, ShieldCheck, Sparkles, Truck, Users } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import { LeadModal } from "@/components/LeadModal";
 import { MenuAdvisor } from "@/components/MenuAdvisor";
-import { DIETS, EVENT_TYPES, FORMATS, estimate, inr, type Quote } from "@/lib/pricing";
+import { ALL_SETUP_ADDON_PER_PLATE, DIETS, EVENT_TYPES, FORMATS, SETUP_LABEL, estimate, inr, type Quote } from "@/lib/pricing";
 import { usePublicStats, publicStatsQuery } from "@/lib/use-public-stats";
+import type { LeadMenu } from "@/lib/mongo-data.functions";
 import { cn } from "@/lib/utils";
 import hero from "@/assets/hero.jpg";
 import corporate from "@/assets/corporate.jpg";
 import kitchen from "@/assets/kitchen.jpg";
 
 export const Route = createFileRoute("/")({
-  loader: ({ context }) => context.queryClient.ensureQueryData(publicStatsQuery),
+  loader: ({ context }) =>
+    context.queryClient.ensureQueryData(publicStatsQuery).catch((error: unknown) => {
+      console.error("Public stats unavailable; rendering the page without them", error);
+      return null;
+    }),
   head: () => ({
     meta: [
       { title: "CaterX — Premium Catering for Offices, Parties & Weddings" },
-      { name: "description", content: "Instant price estimates for corporate lunches, house parties and wedding buffets from verified FSSAI kitchens." },
+      { name: "description", content: "Instant price estimates for corporate lunches, house parties and wedding buffets from verified FSSAI caterers." },
       { property: "og:title", content: "CaterX — Premium Catering for Offices, Parties & Weddings" },
       { property: "og:description", content: "Get an instant catering quote for 20–5000 guests in seconds." },
       { property: "og:type", content: "website" },
@@ -45,9 +52,10 @@ function Seg<T extends string>({ options, value, onChange }: { options: readonly
 }
 
 function Index() {
-  const [q, setQ] = useState<Quote>({ guests: 100, eventType: "Corporate Lunch", diet: "Pure Veg", format: "Full Buffet" });
+  const [q, setQ] = useState<Quote>({ guests: 100, eventType: "Corporate Lunch", diet: "Pure Veg", format: "Full Buffet", setup: "food" });
   const est = useMemo(() => estimate(q), [q]);
   const [open, setOpen] = useState(false);
+  const [attachedMenu, setAttachedMenu] = useState<LeadMenu | null>(null);
   const { data: stats } = usePublicStats();
 
   return (
@@ -67,7 +75,7 @@ function Index() {
               Catering that makes every <span className="text-gradient-brand">moment memorable</span>
             </h1>
             <p className="mt-5 max-w-lg text-lg opacity-85">
-              Premium bulk catering for offices, house parties and weddings — from verified FSSAI kitchens, quoted in seconds.
+              Premium bulk catering for offices, house parties and weddings — from verified FSSAI caterers, quoted in seconds.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Button size="lg" className="bg-gradient-brand shadow-elegant hover:opacity-90" onClick={() => setOpen(true)}>
@@ -77,7 +85,7 @@ function Index() {
                 <Sparkles className="h-4 w-4" /> Plan a menu with AI
               </Button>
               <Button size="lg" variant="outline" className="border-hero-foreground/40 bg-hero-foreground/10 text-hero-foreground backdrop-blur hover:bg-hero-foreground/20" asChild>
-                <Link to="/partners"><ChefHat className="h-4 w-4" /> I'm a kitchen</Link>
+                <Link to="/partners"><ChefHat className="h-4 w-4" /> I'm a caterer</Link>
               </Button>
             </div>
             <ul className="mt-8 grid gap-3 text-sm sm:grid-cols-2">
@@ -102,6 +110,17 @@ function Index() {
               <Group label="Event type"><Seg options={EVENT_TYPES} value={q.eventType} onChange={(v) => setQ({ ...q, eventType: v })} /></Group>
               <Group label="Dietary preference"><Seg options={DIETS} value={q.diet} onChange={(v) => setQ({ ...q, diet: v })} /></Group>
               <Group label="Meal format"><Seg options={FORMATS} value={q.format} onChange={(v) => setQ({ ...q, format: v })} /></Group>
+              <div className="flex items-start gap-3 rounded-lg border p-3">
+                <Checkbox id="all-setup" className="mt-0.5" checked={q.setup === "all_setup"} onCheckedChange={(checked) => setQ({ ...q, setup: checked === true ? "all_setup" : "food" })} />
+                <div className="grid gap-0.5">
+                  <Label htmlFor="all-setup" className="cursor-pointer">{SETUP_LABEL.all_setup}</Label>
+                  <p className="text-xs text-muted-foreground">
+                    {q.setup === "all_setup"
+                      ? `Per-plate price includes counters and a service boy (+${inr(ALL_SETUP_ADDON_PER_PLATE)}/plate).`
+                      : `Per-plate price is for food only. Tick to include counters and a service boy (+${inr(ALL_SETUP_ADDON_PER_PLATE)}/plate).`}
+                  </p>
+                </div>
+              </div>
               <div className="rounded-xl bg-secondary p-4">
                 <p className="text-xs font-semibold uppercase tracking-wide text-secondary-foreground">Estimated budget</p>
                 <AnimatePresence mode="wait">
@@ -122,14 +141,14 @@ function Index() {
       {/* VEG-ONLY NOTE */}
       <section className="border-b bg-primary/10">
         <p className="mx-auto max-w-6xl px-4 py-4 text-center text-sm font-semibold">
-          🌿 We provide only veg kitchens too — separate from non-veg kitchens, so veg and non-veg food are never prepared together.
+          🌿 We provide only veg caterers too — separate from non-veg caterers, so veg and non-veg food are never prepared together.
         </p>
       </section>
 
       {/* STATS */}
       <section className="border-b bg-card">
         <div className="mx-auto grid max-w-6xl grid-cols-2 gap-6 px-4 py-8 text-center md:grid-cols-4">
-          {[[stats ? `${stats.eventCount}+` : "—", "Events catered"], [stats ? `${stats.kitchenCount}` : "—", "Partner kitchens"], ["Pending", "Average rating"], ["Within 24 hours", "Proposal time"]].map(([n, l], i) => (
+          {[[stats ? `${stats.eventCount}+` : "—", "Events catered"], [stats ? `${stats.kitchenCount}` : "—", "Partner caterers"], ["Pending", "Average rating"], ["Within 24 hours", "Proposal time"]].map(([n, l], i) => (
             <motion.div key={l} {...fadeUp} transition={{ duration: 0.5, delay: i * 0.08 }}>
               <p className="font-display text-3xl font-bold text-gradient-brand">{n}</p>
               <p className="text-sm text-muted-foreground">{l}</p>
@@ -138,8 +157,9 @@ function Index() {
         </div>
       </section>
 
-      <MenuAdvisor onApplyRecommendation={(selection) => {
+      <MenuAdvisor onApplyRecommendation={(selection, menu) => {
         setQ((current) => ({ ...current, ...selection }));
+        setAttachedMenu(menu);
         document.getElementById("calculator")?.scrollIntoView({ behavior: "smooth", block: "center" });
       }} />
 
@@ -176,7 +196,7 @@ function Index() {
         <div className="mx-auto max-w-6xl px-4">
           <motion.h2 {...fadeUp} className="text-center text-3xl font-bold sm:text-4xl">How CaterX works</motion.h2>
           <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-5">
-            {[[Sparkles, "1. Enquiry", "Share your guests, date, location and menu preference."], [CalendarCheck, "2. Proposal", "We match a verified kitchen and send you a tailored proposal."], [BadgeCheck, "3. Accept", "Review the proposal and accept it to lock your booking."], [ChefHat, "4. Deal", "Pay the 30% advance and confirm the final headcount and menu."], [Truck, "5. Delivery", "Hot food, on time, with buffet setup at your venue."]].map(([I, t, d], i) => {
+            {[[Sparkles, "1. Enquiry", "Share your guests, date, location and menu preference."], [CalendarCheck, "2. Proposal", "We match a verified caterer and send you a tailored proposal."], [BadgeCheck, "3. Accept", "Review the proposal and accept it to lock your booking."], [ChefHat, "4. Deal", "Pay the 30% advance and confirm the final headcount and menu."], [Truck, "5. Delivery", "Hot food, on time, with buffet setup at your venue."]].map(([I, t, d], i) => {
               const Icon = I as typeof Sparkles;
               return (
                 <motion.div key={t as string} {...fadeUp} transition={{ duration: 0.5, delay: i * 0.12 }} className="rounded-3xl bg-card p-7 shadow-sm">
@@ -206,7 +226,7 @@ function Index() {
           <div className="absolute inset-0 bg-gradient-hero" />
           <div className="relative max-w-lg p-10 sm:p-14">
             <p className="text-sm font-semibold uppercase tracking-widest text-primary">For partners</p>
-            <h2 className="mt-2 text-3xl font-bold sm:text-4xl">Run a commercial kitchen?</h2>
+            <h2 className="mt-2 text-3xl font-bold sm:text-4xl">Run a commercial caterer?</h2>
             <p className="mt-3 opacity-85">Get steady bulk orders without spending on marketing. Zero joining fee.</p>
             <Button size="lg" className="mt-6 bg-gradient-brand shadow-elegant hover:opacity-90" asChild>
               <Link to="/partners">Become a partner <ArrowRight className="h-4 w-4" /></Link>
@@ -215,7 +235,7 @@ function Index() {
         </motion.div>
       </section>
 
-      <LeadModal open={open} onOpenChange={setOpen} quote={q} est={est} />
+      <LeadModal open={open} onOpenChange={setOpen} quote={q} est={est} menu={attachedMenu} onRemoveMenu={() => setAttachedMenu(null)} />
     </main>
   );
 }

@@ -7,16 +7,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useSessionUser } from "@/hooks/use-session";
-import { inr, kitchenCost } from "@/lib/pricing";
+import { inr, kitchenCost, listedRateFor, SETUP_LABEL } from "@/lib/pricing";
 import { getMyKitchens, getMyKitchenLeads, saveKitchenRate, submitKitchenBid } from "@/lib/mongo-data.functions";
 
 export const Route = createFileRoute("/_authenticated/kitchen")({
   head: () => ({
     meta: [
-      { title: "Kitchen Dashboard — CaterX" },
-      { name: "description", content: "Manage your approved kitchen's plate rate and assigned catering leads." },
-      { property: "og:title", content: "Kitchen Dashboard — CaterX" },
-      { property: "og:description", content: "Manage your kitchen rate and assigned event leads." },
+      { title: "Caterer Dashboard — CaterX" },
+      { name: "description", content: "Manage your approved caterer's plate rate and assigned catering leads." },
+      { property: "og:title", content: "Caterer Dashboard — CaterX" },
+      { property: "og:description", content: "Manage your caterer rate and assigned event leads." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
@@ -58,16 +58,17 @@ function KitchenDashboard() {
     },
   });
 
-  const saveRate = async (vendorId: string) => {
-    const rate = Number(rateDrafts[vendorId]);
+  const saveRate = async (vendorId: string, slot: "primary" | "extra") => {
+    const key = `${vendorId}:${slot}`;
+    const rate = Number(rateDrafts[key]);
     if (!Number.isInteger(rate) || rate < 50 || rate > 5000) {
       toast.error("Enter a whole-rupee rate from ₹50 to ₹5,000 per plate");
       return;
     }
     const token = localStorage.getItem("caterx_session_token");
-    const result = await saveKitchenRate({ data: { token, id: vendorId, rate } }).catch(() => null);
+    const result = await saveKitchenRate({ data: { token, id: vendorId, slot, rate } }).catch(() => null);
     if (!result?.success) { toast.error("Could not save your rate"); return; }
-    setRateDrafts((drafts) => ({ ...drafts, [vendorId]: String(rate) }));
+    setRateDrafts((drafts) => ({ ...drafts, [key]: String(rate) }));
     toast.success("Plate rate updated");
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["my-kitchens", ownerEmail] }),
@@ -89,11 +90,11 @@ function KitchenDashboard() {
   };
 
   if (!ready || kitchens.isPending) {
-    return <main className="mx-auto max-w-6xl px-4 py-16 text-center text-muted-foreground">Loading your kitchen dashboard…</main>;
+    return <main className="mx-auto max-w-6xl px-4 py-16 text-center text-muted-foreground">Loading your caterer dashboard…</main>;
   }
 
   if (kitchens.isError) {
-    return <main className="mx-auto max-w-6xl px-4 py-16 text-center"><p className="text-destructive">Could not load your kitchens.</p><Button className="mt-4" onClick={() => void kitchens.refetch()}>Try again</Button></main>;
+    return <main className="mx-auto max-w-6xl px-4 py-16 text-center"><p className="text-destructive">Could not load your caterers.</p><Button className="mt-4" onClick={() => void kitchens.refetch()}>Try again</Button></main>;
   }
 
   const ownKitchens = kitchens.data ?? [];
@@ -104,29 +105,32 @@ function KitchenDashboard() {
       <div className="flex flex-wrap items-end justify-between gap-4 border-b pb-6">
         <div>
           <p className="text-sm font-semibold uppercase tracking-widest text-primary">CaterX partners</p>
-          <h1 className="mt-2 text-3xl font-semibold sm:text-4xl">Kitchen dashboard</h1>
-          <p className="mt-2 text-muted-foreground">Set your plate rate and review events assigned to your kitchen.</p>
+          <h1 className="mt-2 text-3xl font-semibold sm:text-4xl"          >Caterer dashboard</h1>
+                    <p className="mt-2 text-muted-foreground">Set your plate rate and review events assigned to your caterer business.</p>
         </div>
         <ChefHat className="h-9 w-9 text-primary" aria-hidden="true" />
       </div>
 
       {ownKitchens.length === 0 ? (
         <section className="mt-8 border-y py-12 text-center">
-          <h2 className="text-2xl font-semibold">No kitchen linked yet</h2>
-          <p className="mx-auto mt-2 max-w-lg text-muted-foreground">Apply with this account to link a kitchen, or ask CaterX to connect an existing kitchen to your sign-in email.</p>
-          <Button asChild className="mt-6"><Link to="/partners">Apply as a kitchen</Link></Button>
+          <h2 className="text-2xl font-semibold">No caterer linked yet</h2>
+          <p className="mx-auto mt-2 max-w-lg text-muted-foreground">Apply with this account to link a caterer, or ask CaterX to connect an existing caterer to your sign-in email.</p>
+          <Button asChild className="mt-6"><Link to="/partners">Apply as a caterer</Link></Button>
         </section>
       ) : (
         <>
           <section className="mt-8" aria-labelledby="your-kitchens-heading">
             <div className="mb-4 flex items-center justify-between gap-3">
-              <h2 id="your-kitchens-heading" className="text-2xl font-semibold">Your kitchens</h2>
+              <h2 id="your-kitchens-heading" className="text-2xl font-semibold">Your caterers</h2>
               <span className="text-sm text-muted-foreground">{ownKitchens.length} linked</span>
             </div>
             <div className="grid gap-4 md:grid-cols-2">
               {ownKitchens.map((kitchen) => {
                 const isApproved = kitchen.status === "approved";
-                const rateValue = rateDrafts[kitchen.id] ?? String(kitchen.price_per_plate);
+                const rows: { slot: "primary" | "extra"; setup: boolean; price: number }[] = [
+                  { slot: "primary", setup: kitchen.includes_all_setup === true, price: kitchen.price_per_plate },
+                  ...(kitchen.extra_rate ? [{ slot: "extra" as const, setup: kitchen.extra_rate.includes_all_setup === true, price: kitchen.extra_rate.price_per_plate }] : []),
+                ];
                 return (
                   <article key={kitchen.id} className="border bg-card p-5">
                     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -138,24 +142,30 @@ function KitchenDashboard() {
                         {kitchen.status === "approved" ? "Approved" : kitchen.status === "rejected" ? "Not approved" : "Under review"}
                       </span>
                     </div>
-                    <div className="mt-5 grid gap-3 border-t pt-4 sm:grid-cols-[1fr_auto] sm:items-end">
-                      <div className="grid gap-1.5">
-                        <Label htmlFor={`rate-${kitchen.id}`}>Plate rate (₹)</Label>
-                        <Input
-                          id={`rate-${kitchen.id}`}
-                          type="number"
-                          inputMode="numeric"
-                          min={50}
-                          max={5000}
-                          step={1}
-                          value={rateValue}
-                          disabled={!isApproved}
-                          onChange={(event) => setRateDrafts((drafts) => ({ ...drafts, [kitchen.id]: event.target.value }))}
-                        />
-                      </div>
-                      <Button disabled={!isApproved} onClick={() => void saveRate(kitchen.id)}>Save rate</Button>
-                    </div>
-                    {!isApproved && <p className="mt-2 text-xs text-muted-foreground">Rate editing opens after kitchen approval.</p>}
+                    {rows.map((row) => {
+                      const key = `${kitchen.id}:${row.slot}`;
+                      const rateValue = rateDrafts[key] ?? String(row.price);
+                      return (
+                        <div key={row.slot} className="mt-5 grid gap-3 border-t pt-4 sm:grid-cols-2 sm:items-end">
+                          <div className="grid gap-1.5">
+                            <Label htmlFor={`rate-${key}`}>Plate rate (₹) — {row.setup ? SETUP_LABEL.all_setup : SETUP_LABEL.food}</Label>
+                            <Input
+                              id={`rate-${key}`}
+                              type="number"
+                              inputMode="numeric"
+                              min={50}
+                              max={5000}
+                              step={1}
+                              value={rateValue}
+                              disabled={!isApproved}
+                              onChange={(event) => setRateDrafts((drafts) => ({ ...drafts, [key]: event.target.value }))}
+                            />
+                          </div>
+                          <Button className="sm:col-span-2" disabled={!isApproved} onClick={() => void saveRate(kitchen.id, row.slot)}>Save rate</Button>
+                        </div>
+                      );
+                    })}
+                    {!isApproved && <p className="mt-2 text-xs text-muted-foreground">Rate editing opens after caterer approval.</p>}
                   </article>
                 );
               })}
@@ -196,15 +206,28 @@ function KitchenDashboard() {
                       <span className="flex items-center gap-2 sm:col-span-2"><MapPin className="h-4 w-4 shrink-0" />{lead.location}</span>
                     </div>
                     <div className="mt-4 border-t pt-3 text-sm">
-                      <p className="text-muted-foreground">{kitchen.kitchen_name} · {inr(kitchen.price_per_plate)}/plate listed</p>
+                      <p className="text-muted-foreground">{kitchen.kitchen_name} · {lead.setup === "all_setup" ? SETUP_LABEL.all_setup : SETUP_LABEL.food}</p>
+                      {lead.menu && (
+                        <div className="mt-3 rounded-md bg-secondary/60 p-3">
+                          <p className="font-semibold">Requested menu: {lead.menu.headline}</p>
+                          <p className="mt-0.5 text-xs text-muted-foreground">{lead.menu.mealFormat}</p>
+                          <ul className="mt-2 space-y-1 text-muted-foreground">
+                            {lead.menu.items.map((item: { course: string; name: string }, index: number) => (
+                              <li key={`${item.course}-${item.name}-${index}`}><span className="font-medium text-foreground">{item.course}:</span> {item.name}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
                       {lead.assigned_vendor_id === kitchen.id && lead.selected_bid_per_plate ? (
                         <p className="mt-1 font-semibold text-primary">Confirmed booking at {inr(lead.selected_bid_per_plate)}/plate · {inr(kitchenCost(lead.selected_bid_per_plate, lead.guests))} total</p>
                       ) : lead.bid_approval?.vendor_id === kitchen.id && lead.bid_approval.status === "pending_customer" ? (
                         <p className="mt-1 font-semibold text-amber-600">Awaiting customer approval of your bid at {inr(lead.bid_approval.bid_per_plate)}/plate</p>
                       ) : lead.bid_approval?.vendor_id === kitchen.id && lead.bid_approval.status === "declined" ? (
                         <p className="mt-1 font-semibold text-destructive">Customer declined your bid at {inr(lead.bid_approval.bid_per_plate)}/plate</p>
+                      ) : listedRateFor(kitchen, lead.setup) == null ? (
+                        <p className="mt-1 font-semibold text-muted-foreground">This RFQ is for {lead.setup === "all_setup" ? "All setup" : "food-only"} and your price is for a different setup</p>
                       ) : (
-                        <p className="mt-1 font-semibold text-primary">Calculated kitchen cost: {inr(kitchenCost(kitchen.price_per_plate, lead.guests))}</p>
+                        <p className="mt-1 font-semibold text-primary">Calculated caterer cost: {inr(kitchenCost(listedRateFor(kitchen, lead.setup) as number, lead.guests))} at {inr(listedRateFor(kitchen, lead.setup) as number)}/plate listed</p>
                       )}
                     </div>
                     {lead.status === "broadcasted" && (

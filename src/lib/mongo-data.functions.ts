@@ -4,15 +4,26 @@ import { z } from "zod";
 // Handler bodies live in ./mongo-data.server and are loaded lazily so the database driver never reaches the client bundle.
 export const tokenSchema = z.object({ token: z.string().nullable().optional() });
 export const getPublicStats = createServerFn({ method: "GET" }).handler(async () => (await import("./mongo-data.server")).getPublicStats());
+export const leadMenuSchema = z.object({
+  headline: z.string().trim().min(1).max(200),
+  mealFormat: z.string().trim().min(1).max(60),
+  summary: z.string().max(1000),
+  items: z.array(z.object({ course: z.string().max(60), name: z.string().min(1).max(160), description: z.string().max(500) })).min(1).max(12),
+});
+export type LeadMenu = z.infer<typeof leadMenuSchema>;
 export const leadSchema = z.object({
   token: z.string().nullable().optional(), contact_name: z.string().min(1).max(80), business_name: z.string().max(100).nullable(), phone: z.string().min(10).max(20),
   event_date: z.string(), location: z.string().min(1).max(160), guests: z.number().int().min(20).max(5000),
-  event_type: z.string(), diet: z.string(), meal_format: z.string(), price_min: z.number(), price_max: z.number(), whatsapp_optin: z.boolean(),
+  event_type: z.string(), diet: z.string(), meal_format: z.string(), setup: z.enum(["food", "all_setup"]).default("food"), price_min: z.number(), price_max: z.number(), whatsapp_optin: z.boolean(),
+  menu: leadMenuSchema.nullable().optional(),
 });
 export const vendorSchema = z.object({
   token: z.string().nullable().optional(), kitchen_name: z.string().min(1).max(100), city: z.string().min(1).max(60),
   fssai: z.string().regex(/^\d{14}$/), capacity: z.number().int().min(20).max(20000),
-  price_per_plate: z.number().int().min(50).max(5000), phone: z.string().nullable(), owner_email: z.string().email(),
+  sample_price_per_plate: z.number().int().min(50).max(5000),
+  price_per_plate: z.number().int().min(50).max(5000), includes_all_setup: z.boolean().default(false),
+  extra_rate: z.object({ price_per_plate: z.number().int().min(50).max(5000), includes_all_setup: z.boolean() }).nullable().optional(),
+  phone: z.string().nullable(), owner_email: z.string().email(),
   fssai_business_name: z.string().trim().min(2).max(160).optional(),
   fssai_address: z.string().trim().min(5).max(240).optional(),
   fssai_category: z.string().trim().min(2).max(100).optional(),
@@ -30,7 +41,7 @@ export const getMyKitchens = createServerFn({ method: "POST" }).validator((input
 
 export const getMyKitchenLeads = createServerFn({ method: "POST" }).validator((input) => tokenSchema.parse(input)).handler(async ({ data }) => (await import("./mongo-data.server")).getMyKitchenLeads(data));
 
-export const kitchenRateSchema = z.object({ token: z.string().nullable().optional(), id: z.string(), rate: z.number().int().min(50).max(5000) });
+export const kitchenRateSchema = z.object({ token: z.string().nullable().optional(), id: z.string(), slot: z.enum(["primary", "extra"]).default("primary"), rate: z.number().int().min(50).max(5000) });
 export const saveKitchenRate = createServerFn({ method: "POST" }).validator((input) => kitchenRateSchema.parse(input)).handler(async ({ data }) => (await import("./mongo-data.server")).saveKitchenRate(data));
 
 export const getAdminData = createServerFn({ method: "POST" }).validator((input) => tokenSchema.parse(input)).handler(async ({ data }) => (await import("./mongo-data.server")).getAdminData(data));
@@ -78,6 +89,8 @@ export interface SerializedLead {
   event_type: string;
   diet: string;
   meal_format: string;
+  setup?: "food" | "all_setup";
+  menu?: LeadMenu | null;
   price_min: number;
   price_max: number;
   whatsapp_optin: boolean;
@@ -102,6 +115,8 @@ export interface SerializedVendor {
   fssai: string;
   capacity: number;
   price_per_plate: number;
+  includes_all_setup?: boolean;
+  extra_rate?: { price_per_plate: number; includes_all_setup: boolean } | null;
   phone: string | null;
   owner_email: string | null;
   status: "pending" | "approved" | "rejected";

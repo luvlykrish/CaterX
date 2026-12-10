@@ -28,9 +28,9 @@ export function SiteHeader() {
 
   const links = [
     { to: "/", label: "Home", icon: Home, show: true },
-    { to: "/partners", label: "For Kitchens", icon: Store, show: true },
+    { to: "/partners", label: "For Caterers", icon: Store, show: true },
     { to: "/account", label: "My Requests", icon: ClipboardList, show: !!user },
-    { to: "/kitchen", label: "Kitchen dashboard", icon: ChefHat, show: !!user },
+    { to: "/kitchen", label: "Caterer dashboard", icon: ChefHat, show: !!user },
     { to: "/admin", label: "Admin", icon: LayoutDashboard, show: isAdmin },
   ].filter((l) => l.show);
 
