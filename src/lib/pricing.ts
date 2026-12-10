@@ -33,4 +33,10 @@ export function estimate(q: Quote) {
 /** Kitchen cost uses the kitchen's listed rate for every guest. */
 export const kitchenCost = (pricePerPlate: number, guests: number) => pricePerPlate * guests;
 
+/** A bid above the kitchen's listed plate rate must be approved by the customer before confirmation. */
+export const bidNeedsCustomerApproval = (bidPerPlate: number, listedRatePerPlate: number) => bidPerPlate > listedRatePerPlate;
+
+export const orderCommission = (kitchenCostAmount: number, commissionPercent = 10) =>
+  Math.round(kitchenCostAmount * commissionPercent / 100);
+
 export const inr = (n: number) => "₹" + n.toLocaleString("en-IN");

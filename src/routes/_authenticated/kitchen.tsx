@@ -6,9 +6,9 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { supabase } from "@/integrations/supabase/client";
 import { useSessionUser } from "@/hooks/use-session";
 import { inr, kitchenCost } from "@/lib/pricing";
+import { getMyKitchens, getMyKitchenLeads, saveKitchenRate, submitKitchenBid } from "@/lib/mongo-data.functions";
 
 export const Route = createFileRoute("/_authenticated/kitchen")({
   head: () => ({
@@ -37,28 +37,24 @@ function KitchenDashboard() {
   const { user, ready } = useSessionUser();
   const queryClient = useQueryClient();
   const [rateDrafts, setRateDrafts] = useState<Record<string, string>>({});
+  const [bidDrafts, setBidDrafts] = useState<Record<string, string>>({});
   const ownerEmail = user?.email?.toLowerCase();
 
   const kitchens = useQuery({
     queryKey: ["my-kitchens", ownerEmail],
     enabled: Boolean(ownerEmail),
     queryFn: async () => {
-      if (!ownerEmail) return [];
-      const { data, error } = await supabase.from("vendors").select("*").eq("owner_email", ownerEmail).order("created_at", { ascending: false });
-      if (error) throw error;
-      return data;
+      const token = localStorage.getItem("caterx_session_token");
+      return getMyKitchens({ data: { token } }) as Promise<any[]>;
     },
   });
 
-  const kitchenIds = (kitchens.data ?? []).filter((kitchen) => kitchen.status === "approved").map((kitchen) => kitchen.id);
   const leads = useQuery({
-    queryKey: ["my-kitchen-leads", kitchenIds],
-    enabled: kitchenIds.length > 0,
+    queryKey: ["my-kitchen-leads", ownerEmail],
+    enabled: Boolean(ownerEmail),
     queryFn: async () => {
-      if (kitchenIds.length === 0) return [];
-      const { data, error } = await supabase.from("leads").select("*").in("assigned_vendor_id", kitchenIds).order("event_date");
-      if (error) throw error;
-      return data;
+      const token = localStorage.getItem("caterx_session_token");
+      return getMyKitchenLeads({ data: { token } }) as Promise<any[]>;
     },
   });
 
@@ -68,14 +64,28 @@ function KitchenDashboard() {
       toast.error("Enter a whole-rupee rate from ₹50 to ₹5,000 per plate");
       return;
     }
-    const { error } = await supabase.from("vendors").update({ price_per_plate: rate }).eq("id", vendorId);
-    if (error) { toast.error("Could not save your rate: " + error.message); return; }
+    const token = localStorage.getItem("caterx_session_token");
+    const result = await saveKitchenRate({ data: { token, id: vendorId, rate } }).catch(() => null);
+    if (!result?.success) { toast.error("Could not save your rate"); return; }
     setRateDrafts((drafts) => ({ ...drafts, [vendorId]: String(rate) }));
     toast.success("Plate rate updated");
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["my-kitchens", ownerEmail] }),
       queryClient.invalidateQueries({ queryKey: ["my-kitchen-leads"] }),
     ]);
+  };
+
+  const respondToRfq = async (leadId: string, vendorId: string, response: "accepted" | "declined") => {
+    const bidPerPlate = response === "accepted" ? Number(bidDrafts[leadId]) : undefined;
+    if (response === "accepted" && (!Number.isInteger(bidPerPlate) || (bidPerPlate ?? 0) < 50 || (bidPerPlate ?? 0) > 5000)) {
+      toast.error("Enter a whole-rupee bid from ₹50 to ₹5,000 per plate");
+      return;
+    }
+    const token = localStorage.getItem("caterx_session_token");
+    const result = await submitKitchenBid({ data: { token, leadId, vendorId, response, bidPerPlate } }).catch(() => null);
+    if (!result?.success) { toast.error("Could not submit your response"); return; }
+    toast.success(response === "accepted" ? "Bid submitted to CaterX" : "RFQ declined");
+    await queryClient.invalidateQueries({ queryKey: ["my-kitchen-leads"] });
   };
 
   if (!ready || kitchens.isPending) {
@@ -155,19 +165,19 @@ function KitchenDashboard() {
           <section className="mt-10 border-t pt-8" aria-labelledby="assigned-leads-heading">
             <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
               <div>
-                <h2 id="assigned-leads-heading" className="text-2xl font-semibold">Assigned events</h2>
-                <p className="mt-1 text-sm text-muted-foreground">Event cost uses your current rate for the assigned kitchen.</p>
+                <h2 id="assigned-leads-heading" className="text-2xl font-semibold">RFQs and assigned events</h2>
+                <p className="mt-1 text-sm text-muted-foreground">Accept or decline incoming RFQs, submit a plate bid, and review assigned events.</p>
               </div>
-              <span className="text-sm text-muted-foreground">{assignedLeads.length} assigned</span>
+              <span className="text-sm text-muted-foreground">{assignedLeads.length} opportunities</span>
             </div>
             {leads.isPending && <p className="py-8 text-center text-muted-foreground">Loading assigned events…</p>}
             {leads.isError && <p className="py-8 text-center text-destructive">Could not load assigned events.</p>}
             {!leads.isPending && !leads.isError && assignedLeads.length === 0 && (
-              <p className="border-y py-10 text-center text-muted-foreground">No events have been assigned to your kitchen yet.</p>
+              <p className="border-y py-10 text-center text-muted-foreground">No RFQs or assigned events are available yet.</p>
             )}
             <div className="grid gap-3 md:grid-cols-2">
               {assignedLeads.map((lead) => {
-                const kitchen = ownKitchens.find((item) => item.id === lead.assigned_vendor_id);
+                const kitchen = ownKitchens.find((item) => lead.assigned_vendor_id === item.id || lead.invited_vendor_ids?.includes(item.id));
                 if (!kitchen) return null;
                 return (
                   <article key={lead.id} className="border bg-card p-5">
@@ -176,7 +186,9 @@ function KitchenDashboard() {
                         <h3 className="font-semibold">{lead.event_type} · {lead.meal_format}</h3>
                         <p className="text-sm text-muted-foreground">{lead.contact_name} · {lead.phone}</p>
                       </div>
-                      <span className="bg-secondary px-2.5 py-1 text-xs font-semibold text-secondary-foreground">{STATUS_LABEL[lead.status] ?? lead.status}</span>
+                      <span className="bg-secondary px-2.5 py-1 text-xs font-semibold text-secondary-foreground">
+                        {lead.assigned_vendor_id === kitchen.id ? (STATUS_LABEL[lead.status] ?? lead.status) : "Not Assigned"}
+                      </span>
                     </div>
                     <div className="mt-4 grid gap-2 text-sm text-muted-foreground sm:grid-cols-2">
                       <span className="flex items-center gap-2"><Users className="h-4 w-4" />{lead.guests.toLocaleString("en-IN")} guests</span>
@@ -184,9 +196,36 @@ function KitchenDashboard() {
                       <span className="flex items-center gap-2 sm:col-span-2"><MapPin className="h-4 w-4 shrink-0" />{lead.location}</span>
                     </div>
                     <div className="mt-4 border-t pt-3 text-sm">
-                      <p className="text-muted-foreground">{kitchen.kitchen_name} · {inr(kitchen.price_per_plate)}/plate</p>
-                      <p className="mt-1 font-semibold text-primary">Calculated kitchen cost: {inr(kitchenCost(kitchen.price_per_plate, lead.guests))}</p>
+                      <p className="text-muted-foreground">{kitchen.kitchen_name} · {inr(kitchen.price_per_plate)}/plate listed</p>
+                      {lead.assigned_vendor_id === kitchen.id && lead.selected_bid_per_plate ? (
+                        <p className="mt-1 font-semibold text-primary">Confirmed booking at {inr(lead.selected_bid_per_plate)}/plate · {inr(kitchenCost(lead.selected_bid_per_plate, lead.guests))} total</p>
+                      ) : lead.bid_approval?.vendor_id === kitchen.id && lead.bid_approval.status === "pending_customer" ? (
+                        <p className="mt-1 font-semibold text-amber-600">Awaiting customer approval of your bid at {inr(lead.bid_approval.bid_per_plate)}/plate</p>
+                      ) : lead.bid_approval?.vendor_id === kitchen.id && lead.bid_approval.status === "declined" ? (
+                        <p className="mt-1 font-semibold text-destructive">Customer declined your bid at {inr(lead.bid_approval.bid_per_plate)}/plate</p>
+                      ) : (
+                        <p className="mt-1 font-semibold text-primary">Calculated kitchen cost: {inr(kitchenCost(kitchen.price_per_plate, lead.guests))}</p>
+                      )}
                     </div>
+                    {lead.status === "broadcasted" && (
+                      <div className="mt-4 flex gap-3">
+                        <div className="grid w-full gap-1.5">
+                          <Label htmlFor={`bid-${lead.id}`}>Your bid (₹)</Label>
+                          <Input
+                            id={`bid-${lead.id}`}
+                            type="number"
+                            inputMode="numeric"
+                            min={50}
+                            max={5000}
+                            step={1}
+                            value={bidDrafts[lead.id]}
+                            onChange={(event) => setBidDrafts((drafts) => ({ ...drafts, [lead.id]: event.target.value }))}
+                          />
+                        </div>
+                        <Button disabled={!Number.isInteger(Number(bidDrafts[lead.id])) || Number(bidDrafts[lead.id]) < 50 || Number(bidDrafts[lead.id]) > 5000} onClick={() => void respondToRfq(lead.id, kitchen.id, "accepted")}>Submit bid</Button>
+                        <Button variant="destructive" onClick={() => void respondToRfq(lead.id, kitchen.id, "declined")}>Decline RFQ</Button>
+                      </div>
+                    )}
                   </article>
                 );
               })}

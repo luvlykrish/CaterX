@@ -43,7 +43,7 @@ export function MenuAdvisor({ onApplyRecommendation }: MenuAdvisorProps) {
   const canSubmit = description.trim().length >= 20
     && Number.isInteger(guests)
     && guests >= 20
-    && guests <= 500
+    && guests <= 5000
     && (budget === null || (Number.isFinite(budget) && budget >= 100 && budget <= 10000));
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -106,7 +106,7 @@ export function MenuAdvisor({ onApplyRecommendation }: MenuAdvisorProps) {
                   id="menu-guests"
                   type="number"
                   min={20}
-                  max={500}
+                  max={5000}
                   step={10}
                   required
                   value={guestCount}

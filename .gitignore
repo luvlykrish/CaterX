@@ -30,3 +30,11 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local environment secrets
+.env
+.env.*
+!.env.example
+
+# Encrypted local secrets
+.encrypt/

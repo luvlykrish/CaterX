@@ -1,3 +1,19 @@
 - [x] Add owner-linked kitchen dashboard with approved kitchen rate editing and assigned-lead visibility.
 - [x] Replace fixed payout math with actual kitchen rate and per-lead total cost.
 - [x] Validate access boundaries, pricing, preview build, and routing; commit the finished change.
+- [x] Replace Supabase data access with MongoDB Atlas for leads, kitchens, users, and assignments.
+- [x] Replace Supabase auth with secure custom email/password sessions and owner-role enforcement.
+- [x] Validate MongoDB connectivity, production build, routing, and existing tests.
+- [x] Update the header with a live profile dropdown and logout action after login.
+- [x] Replace Lovable menu AI with OpenAI API support and a built-in menu fallback.
+- [x] Add partner FSSAI licence, validity, official evidence and business comparison fields.
+- [x] Add admin FSSAI compare-and-verify workflow with verification date and evidence storage.
+- [x] Require verified FSSAI evidence before an admin can approve a kitchen.
+- [x] Send RFQs to selected FSSAI-verified kitchens.
+- [x] Allow kitchen owners to accept with a bid or decline the RFQ.
+- [x] Restrict admin assignment to kitchens that submitted accepted bids.
+- [x] Add per-order commission calculation with configurable percentage and pending settlement status.
+- [x] Require email verification before account sign-in.
+- [x] Send 24-hour signed verification links through Gmail SMTP.
+- [x] Add resend verification and verified-user session enforcement.
+- [x] Encrypt and store the SMTP app password in `.encrypt/`, with `.env` containing only non-secret SMTP settings.

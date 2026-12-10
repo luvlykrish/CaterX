@@ -7,18 +7,20 @@ import { Button } from "@/components/ui/button";
 import { LeadModal } from "@/components/LeadModal";
 import { MenuAdvisor } from "@/components/MenuAdvisor";
 import { DIETS, EVENT_TYPES, FORMATS, estimate, inr, type Quote } from "@/lib/pricing";
+import { usePublicStats, publicStatsQuery } from "@/lib/use-public-stats";
 import { cn } from "@/lib/utils";
 import hero from "@/assets/hero.jpg";
 import corporate from "@/assets/corporate.jpg";
 import kitchen from "@/assets/kitchen.jpg";
 
 export const Route = createFileRoute("/")({
+  loader: ({ context }) => context.queryClient.ensureQueryData(publicStatsQuery),
   head: () => ({
     meta: [
       { title: "CaterX — Premium Catering for Offices, Parties & Weddings" },
       { name: "description", content: "Instant price estimates for corporate lunches, house parties and wedding buffets from verified FSSAI kitchens." },
       { property: "og:title", content: "CaterX — Premium Catering for Offices, Parties & Weddings" },
-      { property: "og:description", content: "Get an instant catering quote for 20–500 guests in seconds." },
+      { property: "og:description", content: "Get an instant catering quote for 20–5000 guests in seconds." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -46,6 +48,7 @@ function Index() {
   const [q, setQ] = useState<Quote>({ guests: 100, eventType: "Corporate Lunch", diet: "Pure Veg", format: "Full Buffet" });
   const est = useMemo(() => estimate(q), [q]);
   const [open, setOpen] = useState(false);
+  const { data: stats } = usePublicStats();
 
   return (
     <main>
@@ -58,7 +61,7 @@ function Index() {
         <div className="relative mx-auto grid max-w-6xl gap-10 px-4 py-16 lg:grid-cols-[1.05fr_1fr] lg:py-24">
           <motion.div initial={{ opacity: 0, x: -30 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.7 }} className="flex flex-col justify-center">
             <span className="inline-flex w-fit items-center gap-2 rounded-full bg-primary/25 px-3 py-1 text-xs font-semibold backdrop-blur">
-              <Sparkles className="h-3.5 w-3.5" /> 1,200+ events served across 8 cities
+              <Sparkles className="h-3.5 w-3.5" />{stats && stats.eventCount > 0 ? `${stats.eventCount}+ events served across ${stats.cities.length} ${stats.cities.length === 1 ? "city" : "cities"}` : "Events served across our cities"}
             </span>
             <h1 className="mt-5 text-4xl font-bold leading-[1.08] sm:text-5xl lg:text-6xl">
               Catering that makes every <span className="text-gradient-brand">moment memorable</span>
@@ -94,7 +97,7 @@ function Index() {
                   <span className="flex items-center gap-2"><Users className="h-4 w-4 text-primary" /> Number of guests</span>
                   <span className="rounded-md bg-secondary px-2 py-0.5 font-semibold text-secondary-foreground">{q.guests} pax</span>
                 </div>
-                <Slider min={20} max={500} step={10} value={[q.guests]} onValueChange={([v]) => setQ({ ...q, guests: v ?? 20 })} />
+                <Slider min={20} max={5000} step={10} value={[q.guests]} onValueChange={([v]) => setQ({ ...q, guests: v ?? 20 })} />
               </div>
               <Group label="Event type"><Seg options={EVENT_TYPES} value={q.eventType} onChange={(v) => setQ({ ...q, eventType: v })} /></Group>
               <Group label="Dietary preference"><Seg options={DIETS} value={q.diet} onChange={(v) => setQ({ ...q, diet: v })} /></Group>
@@ -116,10 +119,17 @@ function Index() {
         </div>
       </section>
 
+      {/* VEG-ONLY NOTE */}
+      <section className="border-b bg-primary/10">
+        <p className="mx-auto max-w-6xl px-4 py-4 text-center text-sm font-semibold">
+          🌿 We provide only veg kitchens too — separate from non-veg kitchens, so veg and non-veg food are never prepared together.
+        </p>
+      </section>
+
       {/* STATS */}
       <section className="border-b bg-card">
         <div className="mx-auto grid max-w-6xl grid-cols-2 gap-6 px-4 py-8 text-center md:grid-cols-4">
-          {[["1,200+", "Events catered"], ["Pending", "Partner kitchens · placeholder"], ["Pending", "Average rating · placeholder"], ["Pending", "Proposal time · placeholder"]].map(([n, l], i) => (
+          {[[stats ? `${stats.eventCount}+` : "—", "Events catered"], [stats ? `${stats.kitchenCount}` : "—", "Partner kitchens"], ["Pending", "Average rating"], ["Within 24 hours", "Proposal time"]].map(([n, l], i) => (
             <motion.div key={l} {...fadeUp} transition={{ duration: 0.5, delay: i * 0.08 }}>
               <p className="font-display text-3xl font-bold text-gradient-brand">{n}</p>
               <p className="text-sm text-muted-foreground">{l}</p>
@@ -142,7 +152,7 @@ function Index() {
         <div className="mt-12 grid gap-6 md:grid-cols-3">
           {[
             [corporate, "Corporate Lunch", "Daily or one-off team meals — packed thalis or office buffets."],
-            [hero, "Wedding Buffet", "Multi-cuisine spreads for up to 500 guests with live counters."],
+            [hero, "Wedding Buffet", "Multi-cuisine spreads for up to 5,000 guests with live counters."],
             [kitchen, "House Party", "Chef-curated buffets for 20–150 guests, delivered hot."],
           ].map(([img, t, d], i) => (
             <motion.button key={t} {...fadeUp} transition={{ duration: 0.6, delay: i * 0.1 }} whileHover={{ y: -8 }}
@@ -154,7 +164,7 @@ function Index() {
               <div className="p-6">
                 <h3 className="text-xl font-bold">{t}</h3>
                 <p className="mt-2 text-sm text-muted-foreground">{d}</p>
-                <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-primary">Get a quote <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></span>
+                <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-primary"><ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></span>
               </div>
             </motion.button>
           ))}
@@ -165,8 +175,8 @@ function Index() {
       <section className="bg-secondary/60 py-20">
         <div className="mx-auto max-w-6xl px-4">
           <motion.h2 {...fadeUp} className="text-center text-3xl font-bold sm:text-4xl">How CaterX works</motion.h2>
-          <div className="mt-12 grid gap-6 md:grid-cols-3">
-            {[[Sparkles, "1. Estimate instantly", "Pick guests, menu and format — see your price live."], [CalendarCheck, "2. Get your proposal", "We match your needs with a verified kitchen and prepare a PDF proposal."], [Truck, "3. Enjoy the event", "Hot food, on time, with setup. Pay just 30% to book."]].map(([I, t, d], i) => {
+          <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-5">
+            {[[Sparkles, "1. Enquiry", "Share your guests, date, location and menu preference."], [CalendarCheck, "2. Proposal", "We match a verified kitchen and send you a tailored proposal."], [BadgeCheck, "3. Accept", "Review the proposal and accept it to lock your booking."], [ChefHat, "4. Deal", "Pay the 30% advance and confirm the final headcount and menu."], [Truck, "5. Delivery", "Hot food, on time, with buffet setup at your venue."]].map(([I, t, d], i) => {
               const Icon = I as typeof Sparkles;
               return (
                 <motion.div key={t as string} {...fadeUp} transition={{ duration: 0.5, delay: i * 0.12 }} className="rounded-3xl bg-card p-7 shadow-sm">

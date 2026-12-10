@@ -4,13 +4,14 @@ import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { CalendarDays, Check, ChefHat, Copy, Link2, X, MapPin, Megaphone, Phone, Users } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { inr, kitchenCost } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
+import { useSessionUser } from "@/hooks/use-session";
+import { getAdminData, updateLeadStatus, assignLead, sendBidToCustomer, sendLeadRfq, reviewVendor as reviewMongoVendor } from "@/lib/mongo-data.functions";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({
@@ -35,6 +36,7 @@ const STATUSES = [
   { v: "completed", l: "Completed", c: "bg-muted text-muted-foreground" },
 ] as const;
 const meta = (v: string) => STATUSES.find((s) => s.v === v) ?? STATUSES[0];
+const CONFIRMED_STATUSES = ["assigned", "deposit", "completed"];
 const fmtDate = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 
 function Admin() {
@@ -42,68 +44,86 @@ function Admin() {
   const [tab, setTab] = useState("all");
   const [view, setView] = useState<"leads" | "vendors">("leads");
 
+  const { user, ready } = useSessionUser();
   const role = useQuery({
-    queryKey: ["is-admin"],
-    queryFn: async () => {
-      const { data: u } = await supabase.auth.getUser();
-      const { data } = await supabase.from("user_roles").select("role").eq("user_id", u.user!.id).eq("role", "admin");
-      return (data?.length ?? 0) > 0;
-    },
+    queryKey: ["is-admin", user?.id],
+    enabled: ready,
+    queryFn: async () => user?.role === "admin",
   });
-  const leads = useQuery({
-    queryKey: ["leads"],
+  const adminData = useQuery({
+    queryKey: ["admin-data"],
     enabled: role.data === true,
     queryFn: async () => {
-      const { data, error } = await supabase.from("leads").select("*").order("event_date");
-      if (error) throw error;
-      return data;
+      const token = localStorage.getItem("caterx_session_token");
+      return getAdminData({ data: { token } }).then((data) => data as { leads: any[]; vendors: any[] });
     },
   });
-  const vendors = useQuery({
-    queryKey: ["vendors"],
-    enabled: role.data === true,
-    queryFn: async () => (await supabase.from("vendors").select("*").order("created_at", { ascending: false })).data ?? [],
-  });
+  const leads = { data: adminData.data?.leads };
+  const vendors = { data: adminData.data?.vendors };
 
   const [vTab, setVTab] = useState<"pending" | "approved" | "rejected">("pending");
   const [ownerEmailDrafts, setOwnerEmailDrafts] = useState<Record<string, string>>({});
+  const [fssaiDrafts, setFssaiDrafts] = useState<Record<string, { businessName: string; address: string; category: string; validUntil: string; evidenceUrl: string }>>({});
   const approved = (vendors.data ?? []).filter((v) => v.status === "approved");
+
+  const [rfqVendorIds, setRfqVendorIds] = useState<Record<string, string[]>>({});
 
   const setStatus = async (id: string, status: string) => {
     const lead = leads.data?.find((l) => l.id === id);
     if (status === "assigned" && !lead?.assigned_vendor_id) { toast.error("Pick a kitchen in 'Assign kitchen' first"); return; }
-    const patch = status === "new" || status === "broadcasted" ? { status, assigned_vendor_id: null } : { status };
-    const { error } = await supabase.from("leads").update(patch).eq("id", id);
-    if (error) { toast.error("Update failed: " + error.message); return; }
+    const token = localStorage.getItem("caterx_session_token");
+    const result = await updateLeadStatus({ data: { token, id, status: status as "new" | "broadcasted" | "assigned" | "deposit" | "completed", assigned_vendor_id: lead?.assigned_vendor_id } }).catch(() => null);
+    if (!result?.success) { toast.error("Update failed"); return; }
     toast.success("Status updated");
-    qc.invalidateQueries({ queryKey: ["leads"] });
+    qc.invalidateQueries({ queryKey: ["admin-data"] });
   };
 
   const assign = async (id: string, vendorId: string) => {
-    const { error } = await supabase.from("leads").update({ assigned_vendor_id: vendorId, status: "assigned" }).eq("id", id);
-    if (error) { toast.error("Assign failed: " + error.message); return; }
+    const token = localStorage.getItem("caterx_session_token");
+    const result = await assignLead({ data: { token, id, vendorId } }).catch(() => null);
+    if (!result?.success) { toast.error("Assign failed"); return; }
     toast.success(`Assigned to ${approved.find((v) => v.id === vendorId)?.kitchen_name}`);
-    qc.invalidateQueries({ queryKey: ["leads"] });
+    qc.invalidateQueries({ queryKey: ["admin-data"] });
+  };
+
+  const sendToCustomer = async (id: string, vendorId: string) => {
+    const token = localStorage.getItem("caterx_session_token");
+    const result = await sendBidToCustomer({ data: { token, id, vendorId } }).catch(() => null);
+    if (!result?.success) { toast.error("Could not send the bid to the customer"); return; }
+    toast.success("Bid sent to the customer for approval");
+    qc.invalidateQueries({ queryKey: ["admin-data"] });
+  };
+
+  const shareApprovalOnWhatsApp = (l: any) => {
+    const digits = String(l.phone).replace(/\D/g, "");
+    const number = digits.length === 10 ? `91${digits}` : digits;
+    const approval = l.bid_approval;
+    const msg = `Hi ${l.contact_name}, a CaterX partner kitchen has quoted ${inr(approval.bid_per_plate)}/plate (${inr(approval.bid_total)} total) for your ${l.guests}-guest event, which is above the listed rate. Approve or decline it under My Requests: ${window.location.origin}/account`;
+    window.open(`https://wa.me/${number}?text=${encodeURIComponent(msg)}`, "_blank");
   };
 
   const reviewVendor = async (id: string, status: "approved" | "rejected" | "pending") => {
-    const { error } = await supabase.from("vendors").update({ status }).eq("id", id);
-    if (error) { toast.error("Update failed: " + error.message); return; }
+    const vendor = vendors.data?.find((item: any) => item.id === id);
+    if (status === "approved" && vendor?.fssai_verification_status !== "verified") {
+      toast.error("Verify FSSAI details and evidence before approving");
+      return;
+    }
+    const token = localStorage.getItem("caterx_session_token");
+    const result = await reviewMongoVendor({ data: { token, id, status } }).catch(() => null);
+    if (!result?.success) { toast.error("Update failed"); return; }
     toast.success(status === "approved" ? "Kitchen approved" : status === "rejected" ? "Kitchen rejected" : "Moved to pending");
-    qc.invalidateQueries({ queryKey: ["vendors"] });
+    qc.invalidateQueries({ queryKey: ["admin-data"] });
   };
 
   const saveOwnerEmail = async (id: string) => {
     const current = vendors.data?.find((vendor) => vendor.id === id);
     const ownerEmail = (ownerEmailDrafts[id] ?? current?.owner_email ?? "").trim().toLowerCase();
-    if (ownerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail)) {
-      toast.error("Enter a valid kitchen owner's sign-in email");
-      return;
-    }
-    const { error } = await supabase.from("vendors").update({ owner_email: ownerEmail || null }).eq("id", id);
-    if (error) { toast.error("Could not link owner: " + error.message); return; }
+    if (ownerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail)) { toast.error("Enter a valid kitchen owner's sign-in email"); return; }
+    const token = localStorage.getItem("caterx_session_token");
+    const result = await reviewMongoVendor({ data: { token, id, status: current?.status ?? "pending", owner_email: ownerEmail || null } }).catch(() => null);
+    if (!result?.success) { toast.error("Could not link owner"); return; }
     toast.success(ownerEmail ? "Kitchen account linked" : "Kitchen account unlinked");
-    qc.invalidateQueries({ queryKey: ["vendors"] });
+    qc.invalidateQueries({ queryKey: ["admin-data"] });
   };
 
   const broadcast = async (l: NonNullable<typeof leads.data>[number]) => {
@@ -112,6 +132,45 @@ function Admin() {
     window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
     toast.success("RFQ copied & opened in WhatsApp");
     if (l.status === "new") setStatus(l.id, "broadcasted");
+  };
+
+  const verifyFssai = async (v: any) => {
+    const draft = fssaiDrafts[v.id] ?? {
+      businessName: v.fssai_business_name ?? v.kitchen_name ?? "",
+      address: v.fssai_address ?? `${v.city}`,
+      category: v.fssai_category ?? "",
+      validUntil: v.fssai_valid_until ?? "",
+      evidenceUrl: v.fssai_evidence_url ?? "",
+    };
+    if (!draft.businessName.trim() || !draft.address.trim() || !draft.category.trim() || !draft.validUntil || !draft.evidenceUrl.trim()) {
+      toast.error("Complete business name, address, category, validity and official evidence first");
+      return;
+    }
+    const token = localStorage.getItem("caterx_session_token");
+    const result = await reviewMongoVendor({ data: {
+      token,
+      id: v.id,
+      status: v.status,
+      fssai_verification_status: "verified",
+      fssai_business_name: draft.businessName.trim(),
+      fssai_address: draft.address.trim(),
+      fssai_category: draft.category.trim(),
+      fssai_valid_until: draft.validUntil,
+      fssai_evidence_url: draft.evidenceUrl.trim(),
+    } }).catch(() => null);
+    if (!result?.success) { toast.error("Could not save FSSAI verification"); return; }
+    toast.success("FSSAI details verified and evidence saved");
+    qc.invalidateQueries({ queryKey: ["admin-data"] });
+  };
+
+  const sendRfqToKitchens = async (leadId: string) => {
+    const vendorIds = rfqVendorIds[leadId] ?? [];
+    if (!vendorIds.length) { toast.error("Select at least one verified kitchen"); return; }
+    const token = localStorage.getItem("caterx_session_token");
+    const result = await sendLeadRfq({ data: { token, leadId, vendorIds } }).catch(() => null);
+    if (!result?.success) { toast.error("Could not send RFQ"); return; }
+    toast.success(`RFQ sent to ${result.invitedVendorIds.length} kitchen(s)`);
+    qc.invalidateQueries({ queryKey: ["admin-data"] });
   };
 
   if (role.isLoading) return <p className="p-10 text-center text-muted-foreground">Loading…</p>;
@@ -170,28 +229,63 @@ function Admin() {
                       <p className="text-xs text-muted-foreground">{l.diet} · {l.meal_format}</p>
                       <div className="mt-1 grid gap-1">
                         <span>Retail estimate <b>{inr(l.price_min)}–{inr(l.price_max)}</b>/plate</span>
-                        <span className="text-primary">Kitchen cost {assignedVendor
-                          ? <b>{inr(assignedVendor.price_per_plate)}/plate · {inr(kitchenCost(assignedVendor.price_per_plate, l.guests))} total</b>
-                          : <b>Assign a kitchen to calculate</b>}</span>
+                        <span className="text-primary">Kitchen cost {l.selected_bid_per_plate
+                          ? <b>{inr(l.selected_bid_per_plate)} / plate · {inr(l.kitchen_cost)} total</b>
+                          : assignedVendor
+                            ? <b>{inr(assignedVendor.price_per_plate)}/plate · {inr(kitchenCost(assignedVendor.price_per_plate, l.guests))} total</b>
+                            : <b>Waiting for accepted kitchen bids</b>}</span>
+                        {l.commission_amount != null && <span>Commission ({l.commission_percent}%): <b>{inr(l.commission_amount)}</b> · {l.settlement_status ?? "pending"}</span>}
                       </div>
                     </div>
-                    <div className="mt-4">
-                      <Select value={l.assigned_vendor_id ?? ""} onValueChange={(v) => assign(l.id, v)}>
-                        <SelectTrigger><SelectValue placeholder={approved.length ? "Assign kitchen…" : "No approved kitchens yet"} /></SelectTrigger>
-                        <SelectContent>
-                          {approved.map((v) => <SelectItem key={v.id} value={v.id}>{v.kitchen_name} · {v.city} · {inr(v.price_per_plate)}</SelectItem>)}
-                        </SelectContent>
-                      </Select>
-                      {l.assigned_vendor_id && !approved.some((v) => v.id === l.assigned_vendor_id) && <p className="mt-1 text-xs text-destructive">Assigned kitchen is no longer approved.</p>}
+                    <div className="mt-4 grid gap-3 rounded-lg border p-3">
+                      <p className="text-sm font-semibold">Send RFQ to verified kitchens</p>
+                      {approved.filter((v) => v.fssai_verification_status === "verified").length === 0 && <p className="text-xs text-muted-foreground">No FSSAI-verified approved kitchens yet.</p>}
+                      {approved.filter((v) => v.fssai_verification_status === "verified").map((v) => (
+                        <label key={v.id} className="flex items-center gap-2 text-sm">
+                          <input type="checkbox" checked={(rfqVendorIds[l.id] ?? []).includes(v.id)} onChange={(e) => setRfqVendorIds((drafts) => ({ ...drafts, [l.id]: e.target.checked ? [...(drafts[l.id] ?? []), v.id] : (drafts[l.id] ?? []).filter((id) => id !== v.id) }))} />
+                          {v.kitchen_name} · {v.city}
+                        </label>
+                      ))}
+                      <Button size="sm" variant="outline" disabled={CONFIRMED_STATUSES.includes(l.status) || !(rfqVendorIds[l.id]?.length)} onClick={() => void sendRfqToKitchens(l.id)}><Megaphone className="h-4 w-4" /> Send RFQ</Button>
                     </div>
+                    <div className="mt-3 grid gap-2 rounded-lg border p-3">
+                      <p className="text-sm font-semibold">Kitchen bids</p>
+                      {(l.vendor_bids ?? []).filter((bid: any) => bid.response === "accepted").length === 0 ? (
+                        <p className="text-xs text-muted-foreground">Waiting for kitchen acceptance and bids.</p>
+                      ) : (l.vendor_bids ?? []).filter((bid: any) => bid.response === "accepted").map((bid: any) => {
+                        const listedRate = vendors.data?.find((v: any) => v.id === bid.vendor_id)?.price_per_plate;
+                        const aboveListedRate = listedRate !== undefined && bid.bid_per_plate > listedRate;
+                        const approval = l.bid_approval?.vendor_id === bid.vendor_id ? l.bid_approval : null;
+                        const confirmed = CONFIRMED_STATUSES.includes(l.status);
+                        const awaitingCustomer = approval?.status === "pending_customer";
+                        return (
+                          <div key={bid.vendor_id} className="flex items-center justify-between gap-2 rounded-lg bg-primary/10 px-3 py-2 text-sm">
+                            <span>
+                              <b>{bid.kitchen_name}</b><br />
+                              <span className="text-muted-foreground">{inr(bid.bid_per_plate)} / plate · listed {inr(listedRate ?? 0)} · {inr(bid.bid_total)} total</span>
+                              {approval && <span className="block text-xs font-semibold text-primary">Customer approval: {approval.status.replace("_", " ")}</span>}
+                            </span>
+                            {aboveListedRate ? (
+                              <span className="flex flex-col gap-1">
+                                <Button size="sm" variant="outline" disabled={confirmed || awaitingCustomer} onClick={() => void sendToCustomer(l.id, bid.vendor_id)}>
+                                  {approval?.status === "declined" ? "Resend to customer" : "Send to customer"}
+                                </Button>
+                                <Button size="sm" variant="outline" disabled={!awaitingCustomer} onClick={() => shareApprovalOnWhatsApp(l)}>
+                                  <Megaphone className="h-4 w-4" /> WhatsApp link
+                                </Button>
+                              </span>
+                            ) : (
+                              <Button size="sm" disabled={confirmed} onClick={() => void assign(l.id, bid.vendor_id)}>Assign</Button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                    {l.assigned_vendor_id && <p className="mt-2 text-xs text-primary">Kitchen confirmed{l.bid_approval?.status === "approved" ? " after customer approval" : ""}.</p>}
                     <div className="mt-2 flex gap-2">
-                      <Button size="sm" className="flex-1 bg-amber text-amber-foreground hover:bg-amber/90" onClick={() => broadcast(l)}>
-                        <Megaphone className="h-4 w-4" /> Auto-Broadcast RFQ
+                      <Button size="sm" className="flex-1" disabled={CONFIRMED_STATUSES.includes(l.status)} onClick={() => broadcast(l)}>
+                        <Megaphone className="h-4 w-4" /> Share WhatsApp RFQ
                       </Button>
-                      <Select value={l.status} onValueChange={(v) => setStatus(l.id, v)}>
-                        <SelectTrigger className="w-[130px]"><SelectValue /></SelectTrigger>
-                        <SelectContent>{STATUSES.map((s) => <SelectItem key={s.v} value={s.v}>{s.l}</SelectItem>)}</SelectContent>
-                      </Select>
                     </div>
                   </motion.div>
                 );
@@ -214,22 +308,41 @@ function Admin() {
                   <ChefHat className="h-6 w-6 text-primary" />
                   <p className="mt-3 font-semibold">{v.kitchen_name}</p>
                   <p className="text-sm text-muted-foreground">{v.city} · FSSAI {v.fssai}</p>
-                  <div className="mt-3 flex justify-between text-sm"><span>{v.capacity} plates/day</span><b>{inr(v.price_per_plate)}/plate</b></div>
-                  {v.phone && <button className="mt-3 flex items-center gap-1 text-xs text-primary" onClick={() => { navigator.clipboard.writeText(v.phone ?? ""); toast.success("Copied"); }}><Copy className="h-3 w-3" />{v.phone}</button>}
-                  <div className="mt-4 grid gap-2">
-                    <Input
-                      type="email"
-                      aria-label={`Kitchen account email for ${v.kitchen_name}`}
-                      placeholder="Kitchen owner's sign-in email"
-                      value={ownerEmailDrafts[v.id] ?? v.owner_email ?? ""}
-                      onChange={(event) => setOwnerEmailDrafts((drafts) => ({ ...drafts, [v.id]: event.target.value }))}
-                    />
-                    <Button size="sm" variant="outline" onClick={() => saveOwnerEmail(v.id)}><Link2 className="h-4 w-4" />Save kitchen account</Button>
+                  <div className="mt-3 rounded-lg border bg-muted/30 p-3">
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <p className="text-sm font-semibold">FSSAI verification</p>
+                      <span className={cn("rounded-full px-2 py-1 text-xs font-semibold", v.fssai_verification_status === "verified" ? "bg-primary/10 text-primary" : "bg-amber/20 text-amber-foreground")}> 
+                        {v.fssai_verification_status === "verified" ? "Verified" : v.fssai_verification_status === "rejected" ? "Rejected" : "Pending"}
+                      </span>
+                    </div>
+                    <a className="text-xs text-primary underline" href="https://foscos.fssai.gov.in/" target="_blank" rel="noreferrer">Open official FoSCoS verification</a>
+                    <div className="mt-3 grid gap-2">
+                      <Input placeholder="Verified business name" value={fssaiDrafts[v.id]?.businessName ?? v.fssai_business_name ?? v.kitchen_name ?? ""} onChange={(e) => setFssaiDrafts((d) => ({ ...d, [v.id]: { businessName: e.target.value, address: d[v.id]?.address ?? v.fssai_address ?? v.city ?? "", category: d[v.id]?.category ?? v.fssai_category ?? "", validUntil: d[v.id]?.validUntil ?? v.fssai_valid_until ?? "", evidenceUrl: d[v.id]?.evidenceUrl ?? v.fssai_evidence_url ?? "" } }))} />
+                      <Input placeholder="Verified address" value={fssaiDrafts[v.id]?.address ?? v.fssai_address ?? ""} onChange={(e) => setFssaiDrafts((d) => ({ ...d, [v.id]: { businessName: d[v.id]?.businessName ?? v.fssai_business_name ?? v.kitchen_name ?? "", address: e.target.value, category: d[v.id]?.category ?? v.fssai_category ?? "", validUntil: d[v.id]?.validUntil ?? v.fssai_valid_until ?? "", evidenceUrl: d[v.id]?.evidenceUrl ?? v.fssai_evidence_url ?? "" } }))} />
+                      <Input placeholder="Licence category" value={fssaiDrafts[v.id]?.category ?? v.fssai_category ?? ""} onChange={(e) => setFssaiDrafts((d) => ({ ...d, [v.id]: { businessName: d[v.id]?.businessName ?? v.fssai_business_name ?? v.kitchen_name ?? "", address: d[v.id]?.address ?? v.fssai_address ?? v.city ?? "", category: e.target.value, validUntil: d[v.id]?.validUntil ?? v.fssai_valid_until ?? "", evidenceUrl: d[v.id]?.evidenceUrl ?? v.fssai_evidence_url ?? "" } }))} />
+                      <Input type="date" aria-label="FSSAI licence validity" value={fssaiDrafts[v.id]?.validUntil ?? v.fssai_valid_until ?? ""} onChange={(e) => setFssaiDrafts((d) => ({ ...d, [v.id]: { businessName: d[v.id]?.businessName ?? v.fssai_business_name ?? v.kitchen_name ?? "", address: d[v.id]?.address ?? v.fssai_address ?? v.city ?? "", category: d[v.id]?.category ?? v.fssai_category ?? "", validUntil: e.target.value, evidenceUrl: d[v.id]?.evidenceUrl ?? v.fssai_evidence_url ?? "" } }))} />
+                      <Input type="url" placeholder="Official result / QR evidence URL" value={fssaiDrafts[v.id]?.evidenceUrl ?? v.fssai_evidence_url ?? ""} onChange={(e) => setFssaiDrafts((d) => ({ ...d, [v.id]: { businessName: d[v.id]?.businessName ?? v.fssai_business_name ?? v.kitchen_name ?? "", address: d[v.id]?.address ?? v.fssai_address ?? v.city ?? "", category: d[v.id]?.category ?? v.fssai_category ?? "", validUntil: d[v.id]?.validUntil ?? v.fssai_valid_until ?? "", evidenceUrl: e.target.value } }))} />
+                      <Button size="sm" variant="outline" onClick={() => verifyFssai(v)}><Check className="h-4 w-4" /> Save verified FSSAI evidence</Button>
+                    </div>
+                    {v.fssai_verified_at && <p className="mt-2 text-xs text-muted-foreground">Verified {new Date(v.fssai_verified_at).toLocaleDateString("en-IN")} by {v.fssai_verified_by}</p>}
                   </div>
                   <div className="mt-4 flex gap-2">
                     {v.status !== "approved" && <Button size="sm" className="flex-1" onClick={() => reviewVendor(v.id, "approved")}><Check className="h-4 w-4" /> Approve</Button>}
                     {v.status !== "rejected" && <Button size="sm" variant="outline" className="flex-1" onClick={() => reviewVendor(v.id, "rejected")}><X className="h-4 w-4" /> Reject</Button>}
                   </div>
+                  {v.status === "approved" && (
+                    <div className="mt-4">
+                      <Button size="sm" variant="outline" className="w-full" onClick={() => setFssaiDrafts((drafts) => ({ ...drafts, [v.id]: {
+                        businessName: v.fssai_business_name ?? v.kitchen_name ?? "",
+                        address: v.fssai_address ?? `${v.city}`,
+                        category: v.fssai_category ?? "",
+                        validUntil: v.fssai_valid_until ?? "",
+                        evidenceUrl: v.fssai_evidence_url ?? "",
+                      } }))}>
+                        <Link2 className="h-4 w-4" /> FSSAI Compare & Verify
+                      </Button>
+                    </div>
+                  )}
                 </motion.div>
               ))}
               {(vendors.data ?? []).filter((v) => v.status === vTab).length === 0 && <p className="col-span-full py-10 text-center text-muted-foreground">No {vTab} kitchens.</p>}

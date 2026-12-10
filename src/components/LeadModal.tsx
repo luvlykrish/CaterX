@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { CheckCircle2, Download, Loader2, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,6 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { downloadProposal, type ProposalData } from "@/lib/pdf";
 import { inr, type Quote } from "@/lib/pricing";
+import { createLead } from "@/lib/mongo-data.functions";
 
 interface Props {
   open: boolean;
@@ -27,9 +27,7 @@ export function LeadModal({ open, onOpenChange, quote, est }: Props) {
     e.preventDefault();
     if (!/^\+?\d{10,13}$/.test(f.phone.replace(/\s/g, ""))) { toast.error("Enter a valid WhatsApp number"); return; }
     setBusy(true);
-    const { data: sess } = await supabase.auth.getSession();
-    const { error } = await supabase.from("leads").insert({
-      user_id: sess.session?.user.id ?? null,
+    const data = {
       contact_name: f.name.trim(),
       business_name: f.business.trim() || null,
       phone: f.phone.trim(),
@@ -42,14 +40,16 @@ export function LeadModal({ open, onOpenChange, quote, est }: Props) {
       price_min: est.min,
       price_max: est.max,
       whatsapp_optin: wa,
-    });
+    };
+    const token = localStorage.getItem("caterx_session_token");
+    const result = await createLead({ data: { token, ...data } }).catch(() => null);
     setBusy(false);
-    if (error) { toast.error("Could not submit. Please try again."); return; }
-    const data: ProposalData = {
+    if (!result?.success) { toast.error("Could not submit. Please try again."); return; }
+    const leadData: ProposalData = {
       contactName: f.name, businessName: f.business, phone: f.phone, eventDate: f.date, location: f.location,
       guests: quote.guests, eventType: quote.eventType, diet: quote.diet, format: quote.format, ...est,
     };
-    setDone(data);
+    setDone(leadData);
     toast.success("Proposal request received!");
     if (wa) {
       const num = f.phone.replace(/\D/g, "");

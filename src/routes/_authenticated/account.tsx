@@ -1,9 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, MapPin, Plus, Users } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { inr } from "@/lib/pricing";
+import { decideBidApproval, getMyLeads, type SerializedLead } from "@/lib/mongo-data.functions";
 
 export const Route = createFileRoute("/_authenticated/account")({
   head: () => ({
@@ -23,15 +24,23 @@ export const Route = createFileRoute("/_authenticated/account")({
 const LABEL: Record<string, string> = { new: "Received", broadcasted: "Finding kitchen", assigned: "Kitchen assigned", deposit: "Deposit paid", completed: "Completed" };
 
 function Account() {
-  const q = useQuery({
+  const qc = useQueryClient();
+  const q = useQuery<SerializedLead[]>({
     queryKey: ["my-leads"],
     queryFn: async () => {
-      const { data: u } = await supabase.auth.getUser();
-      const { data, error } = await supabase.from("leads").select("*").eq("user_id", u.user!.id).order("created_at", { ascending: false });
-      if (error) throw error;
-      return data;
+      const token = localStorage.getItem("caterx_session_token");
+      const data = await getMyLeads({ data: { token } });
+      return data as unknown as SerializedLead[];
     },
   });
+
+  const decide = async (id: string, decision: "approved" | "declined") => {
+    const token = localStorage.getItem("caterx_session_token");
+    const result = await decideBidApproval({ data: { token, id, decision } }).catch(() => null);
+    if (!result?.success) { toast.error("Could not record your decision. Please try again."); return; }
+    toast.success(decision === "approved" ? "Booking confirmed at the new rate" : "Bid declined");
+    qc.invalidateQueries({ queryKey: ["my-leads"] });
+  };
   return (
     <main className="mx-auto max-w-4xl px-4 py-10">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -59,8 +68,19 @@ function Account() {
               </div>
             </div>
             <div className="text-right">
-              <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">{LABEL[l.status] ?? l.status}</span>
+              <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+                {l.bid_approval?.status === "pending_customer" ? "Awaiting your approval" : (LABEL[l.status] ?? l.status)}
+              </span>
               <p className="mt-2 text-sm">{inr(l.price_min)}–{inr(l.price_max)}/plate</p>
+              {l.bid_approval && (
+                <div className="mt-2 text-sm">
+                  <p>{l.bid_approval.kitchen_name} quoted {inr(l.bid_approval.bid_per_plate)}/plate ({inr(l.bid_approval.bid_total)} total)</p>
+                  <div className="mt-2 flex justify-end gap-2">
+                    <Button size="sm" variant="outline" disabled={l.bid_approval.status !== "pending_customer"} onClick={() => void decide(l.id, "declined")}>Decline</Button>
+                    <Button size="sm" disabled={l.bid_approval.status !== "pending_customer"} onClick={() => void decide(l.id, "approved")}>Approve bid</Button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         ))}

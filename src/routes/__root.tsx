@@ -13,6 +13,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { SiteHeader } from "@/components/SiteHeader";
+import { usePublicStats } from "@/lib/use-public-stats";
 import { Toaster } from "@/components/ui/sonner";
 
 function NotFoundComponent() {
@@ -111,6 +112,22 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+function SiteFooter() {
+  const { data: stats } = usePublicStats();
+  return (
+    <footer className="bg-hero py-10 text-center text-sm text-hero-foreground/80">
+      <p className="font-display text-2xl font-bold text-hero-foreground">Cater<span className="text-gradient-brand">X</span></p>
+      <p className="mt-2">Premium catering for offices, parties &amp; weddings</p>
+      {stats && stats.cities.length > 0 && (
+        <p className="mt-4">
+          <span className="font-semibold text-hero-foreground">We are working in:</span> {stats.cities.join(" · ")}
+        </p>
+      )}
+      <p className="mt-4 text-xs opacity-70">© 2026 CaterX · FSSAI-verified partner kitchens</p>
+    </footer>
+  );
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
@@ -118,11 +135,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <SiteHeader />
       <Outlet />
-      <footer className="bg-hero py-10 text-center text-sm text-hero-foreground/80">
-        <p className="font-display text-2xl font-bold text-hero-foreground">Cater<span className="text-gradient-brand">X</span></p>
-        <p className="mt-2">Premium catering for offices, parties &amp; weddings</p>
-        <p className="mt-4 text-xs opacity-70">© 2026 CaterX · FSSAI-verified partner kitchens</p>
-      </footer>
+      <SiteFooter />
       <Toaster richColors position="top-center" />
     </QueryClientProvider>
   );

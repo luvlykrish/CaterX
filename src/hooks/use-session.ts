@@ -1,26 +1,48 @@
-import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import type { User } from "@supabase/supabase-js";
-import { supabase } from "@/integrations/supabase/client";
+import { getSession, type SessionUser } from "@/lib/auth.functions";
+
+export const SESSION_TOKEN_KEY = "caterx_session_token";
+export const SESSION_CHANGED_EVENT = "caterx-session-changed";
+
+export function setSessionToken(token: string) {
+  localStorage.setItem(SESSION_TOKEN_KEY, token);
+  window.dispatchEvent(new Event(SESSION_CHANGED_EVENT));
+}
+
+export function clearSessionToken() {
+  localStorage.removeItem(SESSION_TOKEN_KEY);
+  window.dispatchEvent(new Event(SESSION_CHANGED_EVENT));
+}
 
 export function useSessionUser() {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<SessionUser | null>(null);
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => { setUser(data.user ?? null); setReady(true); });
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => setUser(s?.user ?? null));
-    return () => data.subscription.unsubscribe();
+    const token = localStorage.getItem(SESSION_TOKEN_KEY);
+    getSession({ data: { token } })
+      .then((data) => setUser(data))
+      .finally(() => setReady(true));
+  }, []);
+  useEffect(() => {
+    const refresh = () => {
+      setReady(false);
+      const token = localStorage.getItem(SESSION_TOKEN_KEY);
+      getSession({ data: { token } })
+        .then((data) => setUser(data))
+        .finally(() => setReady(true));
+    };
+    refresh();
+    window.addEventListener(SESSION_CHANGED_EVENT, refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      window.removeEventListener(SESSION_CHANGED_EVENT, refresh);
+      window.removeEventListener("storage", refresh);
+    };
   }, []);
   return { user, ready };
 }
 
 export function useIsAdmin(userId: string | undefined) {
-  return useQuery({
-    queryKey: ["is-admin", userId],
-    enabled: !!userId,
-    queryFn: async () => {
-      const { data } = await supabase.from("user_roles").select("role").eq("user_id", userId!).eq("role", "admin");
-      return (data?.length ?? 0) > 0;
-    },
-  });
+  const { user, ready } = useSessionUser();
+  return { data: ready && !!userId && user?.id === userId && user.role === "admin", isLoading: !ready };
 }

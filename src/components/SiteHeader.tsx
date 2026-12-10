@@ -3,15 +3,16 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ChefHat, ClipboardList, Home, LayoutDashboard, LogIn, LogOut, Menu, Store, User as UserIcon, X } from "lucide-react";
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { supabase } from "@/integrations/supabase/client";
+import { signOut as mongoSignOut } from "@/lib/auth.functions";
 import { Button } from "@/components/ui/button";
-import { useIsAdmin, useSessionUser } from "@/hooks/use-session";
+import { clearSessionToken, useSessionUser } from "@/hooks/use-session";
 import { cn } from "@/lib/utils";
 import logo from "@/assets/logo.png";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 export function SiteHeader() {
   const { user } = useSessionUser();
-  const isAdmin = useIsAdmin(user?.id).data === true;
+  const isAdmin = user?.role === "admin";
   const router = useRouter();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -19,7 +20,8 @@ export function SiteHeader() {
   const signOut = async () => {
     await qc.cancelQueries();
     qc.clear();
-    await supabase.auth.signOut();
+    await mongoSignOut();
+    clearSessionToken();
     setOpen(false);
     router.navigate({ to: "/auth", replace: true });
   };
@@ -52,10 +54,25 @@ export function SiteHeader() {
         <div className="hidden items-center gap-2 md:flex">
           {user ? (
             <>
-              <span className="flex max-w-[180px] items-center gap-1.5 truncate rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground">
-                <UserIcon className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{user.email}</span>
-              </span>
-              <Button size="sm" variant="outline" onClick={signOut}><LogOut className="h-4 w-4" /> Sign out</Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button size="sm" variant="outline" className="max-w-[220px]">
+                    <UserIcon className="h-4 w-4 shrink-0" />
+                    <span className="truncate">{user.email}</span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-64">
+                  <DropdownMenuLabel>
+                    <p className="text-sm font-semibold">Profile</p>
+                    <p className="mt-1 truncate text-xs font-normal text-muted-foreground">{user.email}</p>
+                    <p className="mt-1 text-xs font-normal capitalize text-primary">{user.role} account</p>
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={() => void signOut()} className="cursor-pointer text-destructive focus:text-destructive">
+                    <LogOut className="h-4 w-4" /> Log out
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </>
           ) : (
             <Button size="sm" asChild><Link to="/auth"><LogIn className="h-4 w-4" /> Sign in</Link></Button>

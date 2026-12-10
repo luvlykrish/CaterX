@@ -3,7 +3,7 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { CheckCircle2, IndianRupee, Loader2, TrendingUp, Wallet } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { createVendor } from "@/lib/mongo-data.functions";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -26,7 +26,7 @@ export const Route = createFileRoute("/partners")({
 
 function Partners() {
   const { user, ready } = useSessionUser();
-  const [f, setF] = useState({ kitchen: "", city: "", fssai: "", capacity: "", price: "", phone: "" });
+  const [f, setF] = useState({ kitchen: "", city: "", fssai: "", capacity: "", price: "", phone: "", businessName: "", address: "", category: "", validUntil: "", evidenceUrl: "" });
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
 
@@ -35,13 +35,20 @@ function Partners() {
     if (!/^\d{14}$/.test(f.fssai)) { toast.error("FSSAI license number must be 14 digits"); return; }
     if (!user?.email) { toast.error("Sign in before applying as a kitchen"); return; }
     setBusy(true);
-    const { error } = await supabase.from("vendors").insert({
-      kitchen_name: f.kitchen.trim(), city: f.city.trim(), fssai: f.fssai,
-      capacity: Number(f.capacity), price_per_plate: Number(f.price), phone: f.phone.trim() || null,
-      owner_email: user.email.toLowerCase(),
-    }).select("id").single();
+    const token = localStorage.getItem("caterx_session_token");
+    const result = await createVendor({ data: {
+        token,
+        kitchen_name: f.kitchen.trim(), city: f.city.trim(), fssai: f.fssai,
+        capacity: Number(f.capacity), price_per_plate: Number(f.price), phone: f.phone.trim() || null,
+        owner_email: user.email.toLowerCase(),
+        fssai_business_name: f.businessName.trim() || undefined,
+        fssai_address: f.address.trim() || undefined,
+        fssai_category: f.category.trim() || undefined,
+        fssai_valid_until: f.validUntil || undefined,
+        fssai_evidence_url: f.evidenceUrl.trim() || undefined,
+      } }).catch(() => null);
     setBusy(false);
-    if (error) { toast.error("Could not submit. Please try again."); return; }
+    if (!result?.success) { toast.error("Could not submit. Please try again."); return; }
     setDone(true);
   };
 
@@ -92,11 +99,19 @@ function Partners() {
               <F label="City"><Input required maxLength={60} value={f.city} onChange={set("city")} /></F>
               <F label="Phone (optional)"><Input type="tel" value={f.phone} onChange={set("phone")} /></F>
             </div>
-            <F label="FSSAI license number"><Input required inputMode="numeric" maxLength={14} placeholder="14-digit number" value={f.fssai} onChange={set("fssai")} /></F>
+            <F label="FSSAI license number">
+              <Input required inputMode="numeric" maxLength={14} placeholder="14-digit number" value={f.fssai} onChange={set("fssai")} />
+              <a className="text-sm text-primary underline" href="https://foscos.fssai.gov.in/" target="_blank" rel="noreferrer">Verify the licence on the official FoSCoS source</a>
+            </F>
             <div className="grid gap-4 sm:grid-cols-2">
               <F label="Daily cooking capacity (plates)"><Input required type="number" min={20} max={20000} value={f.capacity} onChange={set("capacity")} /></F>
               <F label="Sample price per plate (₹)"><Input required type="number" min={50} max={5000} value={f.price} onChange={set("price")} /></F>
             </div>
+            <F label="Business name"><Input required maxLength={100} value={f.businessName} onChange={set("businessName")} /></F>
+            <F label="Address"><Input required maxLength={200} value={f.address} onChange={set("address")} /></F>
+            <F label="Category"><Input required maxLength={100} value={f.category} onChange={set("category")} /></F>
+            <F label="Valid until"><Input required type="date" value={f.validUntil} onChange={set("validUntil")} /></F>
+            <F label="Evidence URL"><Input required type="url" value={f.evidenceUrl} onChange={set("evidenceUrl")} /></F>
             <Button type="submit" size="lg" className="bg-gradient-brand shadow-elegant hover:opacity-90" disabled={busy}>{busy && <Loader2 className="h-4 w-4 animate-spin" />} Apply as partner</Button>
           </form>
         )}
