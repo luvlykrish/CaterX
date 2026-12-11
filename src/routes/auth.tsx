@@ -46,14 +46,21 @@ function AuthPage() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
-    const result = mode === "in" ? await signIn({ data: { email, password: pw } }) : await signUp({ data: { email, password: pw } });
+    let result;
+    try {
+      result = mode === "in" ? await signIn({ data: { email, password: pw } }) : await signUp({ data: { email, password: pw } });
+    } catch {
+      setBusy(false);
+      toast.error("Something went wrong. Please try again.");
+      return;
+    }
     setBusy(false);
     if (!result.success) {
       if ("verificationRequired" in result && result.verificationRequired) setPendingVerificationEmail(email.trim().toLowerCase());
       toast.error(result.error);
       return;
     }
-    if ("verificationSent" in result && result.verificationSent) {
+    if ("verificationSent" in result) {
       setPendingVerificationEmail(result.email);
       toast.success("Verification email sent. Check your inbox.");
       return;
@@ -66,7 +73,14 @@ function AuthPage() {
   const resendEmailVerification = async () => {
     if (!email) return;
     setBusy(true);
-    const result = await resendVerificationEmail({ data: { email } });
+    let result;
+    try {
+      result = await resendVerificationEmail({ data: { email } });
+    } catch {
+      setBusy(false);
+      toast.error("Could not resend the email. Please try again.");
+      return;
+    }
     setBusy(false);
     if (!result.success) { toast.error(result.error); return; }
     setPendingVerificationEmail(email);

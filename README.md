@@ -49,3 +49,13 @@ cd "C:\Users\Krishan Kumar\Downloads\CaterX"
 npm i
 npm run dev
 ```
+
+### Verification email (SMTP)
+
+Sign-up and resend send a verification link through SMTP. Set these on the server (for Render, in the service's Environment tab):
+
+- `SMTP_HOST`, `SMTP_PORT` (465 uses TLS by default; 587 uses STARTTLS), `SMTP_SECURE` (optional `true`/`false` override), `SMTP_USER`
+- `SMTP_PASS` for the password, or the encrypted `.encrypt/` files used locally
+- `APP_URL`, the public site URL. The link in the email is built from it, so it must not stay at `http://localhost:8080` in production.
+
+If sending fails, the sign-up or resend form shows an error and the server logs the SMTP error.

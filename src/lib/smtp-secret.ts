@@ -3,6 +3,10 @@ import { createDecipheriv } from "node:crypto";
 import path from "node:path";
 
 export async function getSmtpPassword(): Promise<string> {
+  // Hosts such as Render have no local .encrypt/ folder, so SMTP_PASS from the environment is the fallback.
+  const envPassword = process.env["SMTP_PASS"]?.trim();
+  if (envPassword) return envPassword;
+
   const root = process.cwd();
   const [key, encryptedText] = await Promise.all([
     readFile(path.join(root, ".encrypt", "smtp-key.bin")),

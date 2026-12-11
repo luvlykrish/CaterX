@@ -17,28 +17,40 @@ function verificationTokenHash(token: string) {
   return createHash("sha256").update(token).digest("hex");
 }
 
+const VERIFICATION_EMAIL_ERROR = "We could not send the verification email. Please try again in a few minutes.";
+
 async function sendVerificationEmail(email: string, token: string) {
   const smtpHost = process.env["SMTP_HOST"]?.trim();
   const smtpUser = process.env["SMTP_USER"]?.trim();
-  const smtpPass = await (await import("./smtp-secret")).getSmtpPassword();
-  if (!smtpHost || !smtpUser || !smtpPass) throw new Error("SMTP is not configured");
+  const smtpPass = await (await import("./smtp-secret")).getSmtpPassword().catch(() => "");
+  if (!smtpHost || !smtpUser || !smtpPass) {
+    console.error("Verification email skipped: SMTP_HOST, SMTP_USER or SMTP password is missing");
+    return false;
+  }
 
+  const port = Number(process.env["SMTP_PORT"] || "465");
   const transporter = nodemailer.createTransport({
     host: smtpHost,
-    port: Number(process.env["SMTP_PORT"] || "465"),
-    secure: (process.env["SMTP_SECURE"] || "true") === "true",
+    port,
+    secure: (process.env["SMTP_SECURE"] || String(port === 465)) === "true",
     auth: { user: smtpUser, pass: smtpPass },
   });
 
   const appUrl = (process.env["APP_URL"] || "http://localhost:8080").replace(/\/+$/, "");
   const verificationUrl = `${appUrl}/verify-email?token=${encodeURIComponent(token)}`;
-  await transporter.sendMail({
-    from: `CaterX <${smtpUser}>`,
-    to: email,
-    subject: "Verify your CaterX account",
-    text: `Welcome to CaterX. Verify your email to activate your account: ${verificationUrl}\n\nThis link expires in 24 hours.`,
-    html: `<div style="font-family:Arial,sans-serif"><h2>Verify your CaterX account</h2><p>Choose the button below to verify ${email}.</p><p><a href="${verificationUrl}" style="display:inline-block;background:#059669;color:#fff;padding:12px 18px;text-decoration:none;border-radius:6px">Verify email</a></p><p>This link expires in 24 hours.</p></div>`,
-  });
+  try {
+    await transporter.sendMail({
+      from: `CaterX <${smtpUser}>`,
+      to: email,
+      subject: "Verify your CaterX account",
+      text: `Welcome to CaterX. Verify your email to activate your account: ${verificationUrl}\n\nThis link expires in 24 hours.`,
+      html: `<div style="font-family:Arial,sans-serif"><h2>Verify your CaterX account</h2><p>Choose the button below to verify ${email}.</p><p><a href="${verificationUrl}" style="display:inline-block;background:#e41062;color:#fff;padding:12px 18px;text-decoration:none;border-radius:6px">Verify email</a></p><p>This link expires in 24 hours.</p></div>`,
+    });
+    return true;
+  } catch (error) {
+    console.error("Verification email failed to send", error);
+    return false;
+  }
 }
 
 async function issueVerification(db: Db, userId: ObjectId, email: string) {
@@ -47,8 +59,9 @@ async function issueVerification(db: Db, userId: ObjectId, email: string) {
     { _id: userId },
     { $set: { email_verified: false, email_verification_token_hash: verificationTokenHash(token), email_verification_expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000) } },
   );
-  await sendVerificationEmail(email, token);
+  return sendVerificationEmail(email, token);
 }
+
 
 async function signSession(user: SessionUser) {
   return new SignJWT({ email: user.email, role: user.role })
@@ -91,7 +104,8 @@ export async function registerUser(input: { email: string; password: string }) {
     userId = result.insertedId;
   }
 
-  await issueVerification(db, userId, input.email);
+  const sent = await issueVerification(db, userId, input.email);
+  if (!sent) return { success: false, error: VERIFICATION_EMAIL_ERROR } as const;
   return { success: true, verificationSent: true, email: input.email } as const;
 }
 
@@ -115,7 +129,8 @@ export async function resendVerification(email: string) {
   const user = await db.collection("users").findOne({ email });
   if (!user) return { success: false, error: "No account exists for this email" } as const;
   if (user["email_verified"] === true) return { success: false, error: "This email is already verified" } as const;
-  await issueVerification(db, user._id, email);
+  const sent = await issueVerification(db, user._id, email);
+  if (!sent) return { success: false, error: VERIFICATION_EMAIL_ERROR } as const;
   return { success: true } as const;
 }
 
