@@ -50,12 +50,13 @@ npm i
 npm run dev
 ```
 
-### Verification email (SMTP)
+### Verification email
 
-Sign-up and resend send a verification link through SMTP. Set these on the server (for Render, in the service's Environment tab):
+Sign-up and resend send a verification link. Two options:
 
-- `SMTP_HOST`, `SMTP_PORT` (465 uses TLS by default; 587 uses STARTTLS), `SMTP_SECURE` (optional `true`/`false` override), `SMTP_USER`
-- `SMTP_PASS` for the password, or the encrypted `.encrypt/` files used locally
-- `APP_URL`, the public site URL. The link in the email is built from it, so it must not stay at `http://localhost:8080` in production.
+- **Resend (recommended on Render free plan):** set `RESEND_API_KEY` and `EMAIL_FROM` (a sender on your verified Resend domain, e.g. `CaterX <no-reply@yourdomain.com>`). Render's free web services block SMTP ports 25, 465 and 587, so SMTP will time out there.
+- **SMTP:** `SMTP_HOST`, `SMTP_PORT` (465 uses TLS by default; 587 uses STARTTLS), `SMTP_SECURE` (optional `true`/`false` override), `SMTP_USER`, and `SMTP_PASS` (or the encrypted `.encrypt/` files locally). Requires a paid Render instance or a host that allows SMTP.
 
-If sending fails, the sign-up or resend form shows an error and the server logs the SMTP error.
+Always set `APP_URL` to the public site URL; the link in the email is built from it.
+
+If sending fails, the sign-up or resend form shows an error and the server logs the reason.

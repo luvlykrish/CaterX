@@ -20,11 +20,39 @@ function verificationTokenHash(token: string) {
 const VERIFICATION_EMAIL_ERROR = "We could not send the verification email. Please try again in a few minutes.";
 
 async function sendVerificationEmail(email: string, token: string) {
+  const appUrl = (process.env["APP_URL"] || "http://localhost:8080").replace(/\/+$/, "");
+  const verificationUrl = `${appUrl}/verify-email?token=${encodeURIComponent(token)}`;
+  const subject = "Verify your CaterX account";
+  const text = `Welcome to CaterX. Verify your email to activate your account: ${verificationUrl}\n\nThis link expires in 24 hours.`;
+  const html = `<div style="font-family:Arial,sans-serif"><h2>Verify your CaterX account</h2><p>Choose the button below to verify ${email}.</p><p><a href="${verificationUrl}" style="display:inline-block;background:#e41062;color:#fff;padding:12px 18px;text-decoration:none;border-radius:6px">Verify email</a></p><p>This link expires in 24 hours.</p></div>`;
+
+  // Render's free web services block SMTP ports, so an HTTPS email API is used when configured.
+  const resendKey = process.env["RESEND_API_KEY"]?.trim();
+  if (resendKey) {
+    const from = process.env["EMAIL_FROM"]?.trim() || "CaterX <onboarding@resend.dev>";
+    try {
+      const response = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ from, to: [email], subject, text, html }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!response.ok) {
+        console.error("Verification email rejected by Resend", response.status, await response.text());
+        return false;
+      }
+      return true;
+    } catch (error) {
+      console.error("Verification email failed to send via Resend", error);
+      return false;
+    }
+  }
+
   const smtpHost = process.env["SMTP_HOST"]?.trim();
   const smtpUser = process.env["SMTP_USER"]?.trim();
   const smtpPass = await (await import("./smtp-secret")).getSmtpPassword().catch(() => "");
   if (!smtpHost || !smtpUser || !smtpPass) {
-    console.error("Verification email skipped: SMTP_HOST, SMTP_USER or SMTP password is missing");
+    console.error("Verification email skipped: no RESEND_API_KEY and SMTP_HOST, SMTP_USER or SMTP password is missing");
     return false;
   }
 
@@ -34,18 +62,13 @@ async function sendVerificationEmail(email: string, token: string) {
     port,
     secure: (process.env["SMTP_SECURE"] || String(port === 465)) === "true",
     auth: { user: smtpUser, pass: smtpPass },
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 20_000,
   });
 
-  const appUrl = (process.env["APP_URL"] || "http://localhost:8080").replace(/\/+$/, "");
-  const verificationUrl = `${appUrl}/verify-email?token=${encodeURIComponent(token)}`;
   try {
-    await transporter.sendMail({
-      from: `CaterX <${smtpUser}>`,
-      to: email,
-      subject: "Verify your CaterX account",
-      text: `Welcome to CaterX. Verify your email to activate your account: ${verificationUrl}\n\nThis link expires in 24 hours.`,
-      html: `<div style="font-family:Arial,sans-serif"><h2>Verify your CaterX account</h2><p>Choose the button below to verify ${email}.</p><p><a href="${verificationUrl}" style="display:inline-block;background:#e41062;color:#fff;padding:12px 18px;text-decoration:none;border-radius:6px">Verify email</a></p><p>This link expires in 24 hours.</p></div>`,
-    });
+    await transporter.sendMail({ from: `CaterX <${smtpUser}>`, to: email, subject, text, html });
     return true;
   } catch (error) {
     console.error("Verification email failed to send", error);
