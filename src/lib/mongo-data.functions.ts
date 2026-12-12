@@ -46,6 +46,11 @@ export const saveKitchenRate = createServerFn({ method: "POST" }).validator((inp
 
 export const getAdminData = createServerFn({ method: "POST" }).validator((input) => tokenSchema.parse(input)).handler(async ({ data }) => (await import("./mongo-data.server")).getAdminData(data));
 
+export const deleteRecordSchema = z.object({ token: z.string().nullable().optional(), id: z.string(), kind: z.enum(["lead", "vendor"]) });
+export const deleteRecord = createServerFn({ method: "POST" }).validator((input) => deleteRecordSchema.parse(input)).handler(async ({ data }) => (await import("./mongo-data.server")).deleteRecord(data));
+export const commissionPaymentSchema = z.object({ token: z.string().nullable().optional(), id: z.string(), reference: z.string().trim().min(1).max(200) });
+export const recordCommissionPayment = createServerFn({ method: "POST" }).validator((input) => commissionPaymentSchema.parse(input)).handler(async ({ data }) => (await import("./mongo-data.server")).recordCommissionPayment(data));
+
 export const leadStatusSchema = z.object({ token: z.string().nullable().optional(), id: z.string(), status: z.enum(["new", "broadcasted", "assigned", "deposit", "completed"]), assigned_vendor_id: z.string().nullable().optional() });
 export const updateLeadStatus = createServerFn({ method: "POST" }).validator((input) => leadStatusSchema.parse(input)).handler(async ({ data }) => (await import("./mongo-data.server")).updateLeadStatus(data));
 

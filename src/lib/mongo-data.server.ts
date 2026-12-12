@@ -2,8 +2,8 @@ import { ObjectId } from "mongodb";
 import type { z } from "zod";
 import { getMongoDb } from "./mongodb";
 import { verifySessionToken } from "./auth.server";
-import { bidNeedsCustomerApproval, listedRateFor, type Setup } from "./pricing";
-import type { assignLeadSchema, bidDecisionSchema, kitchenRateSchema, leadSchema, leadStatusSchema, rfqSchema, reviewVendorSchema, bidSchema, sendBidSchema, tokenSchema, vendorSchema } from "./mongo-data.functions";
+import { listedRateFor, orderCommission, type Setup } from "./pricing";
+import type { assignLeadSchema, bidDecisionSchema, commissionPaymentSchema, deleteRecordSchema, kitchenRateSchema, leadSchema, leadStatusSchema, rfqSchema, reviewVendorSchema, bidSchema, sendBidSchema, tokenSchema, vendorSchema } from "./mongo-data.functions";
 
 type TokenInput = z.infer<typeof tokenSchema>;
 type LeadInput = z.infer<typeof leadSchema>;
@@ -31,8 +31,8 @@ async function requireAdmin(token: string | null | undefined) {
 export async function getPublicStats() {
   const db = await getMongoDb();
   const [approved, eventCount] = await Promise.all([
-    db.collection("vendors").find({ status: "approved" }).project({ city: 1 }).toArray(),
-    db.collection("leads").countDocuments({ status: { $in: ["assigned", "deposit", "completed"] } }),
+    db.collection("vendors").find({ status: "approved", deleted_at: null }).project({ city: 1 }).toArray(),
+    db.collection("leads").countDocuments({ deleted_at: null, status: { $in: ["assigned", "deposit", "completed"] } }),
   ]);
   const cities = new Map<string, string>();
   for (const vendor of approved) {
@@ -46,14 +46,13 @@ export async function createLead(data: LeadInput) {
   const user = await verifySessionToken(data.token);
   const db = await getMongoDb();
   const { token, ...lead } = data;
-  const commissionPercent = Number(process.env["CATERX_COMMISSION_PERCENT"] || "10");
   const result = await db.collection("leads").insertOne({
     ...lead,
     status: "new",
     assigned_vendor_id: null,
     invited_vendor_ids: [],
     vendor_bids: [],
-    commission_percent: commissionPercent,
+    commission_percent: 10,
     commission_amount: null,
     kitchen_cost: null,
     settlement_status: "pending",
@@ -67,7 +66,7 @@ export async function getMyLeads(data: TokenInput) {
   const user = await verifySessionToken(data.token);
   if (!user) throw new Error("Unauthorized");
   const db = await getMongoDb();
-  return (await db.collection("leads").find({ user_id: user.id }).sort({ created_at: -1 }).toArray()).map(serialize);
+  return (await db.collection("leads").find({ user_id: user.id, deleted_at: null }).sort({ created_at: -1 }).toArray()).map(serialize);
 }
 
 export async function createVendor(data: VendorInput) {
@@ -93,17 +92,38 @@ export async function getMyKitchens(data: TokenInput) {
   const user = await verifySessionToken(data.token);
   if (!user) throw new Error("Unauthorized");
   const db = await getMongoDb();
-  return (await db.collection("vendors").find({ owner_email: user.email.toLowerCase() }).sort({ created_at: -1 }).toArray()).map(serialize);
+  return (await db.collection("vendors").find({ owner_email: user.email.toLowerCase(), deleted_at: null }).sort({ created_at: -1 }).toArray()).map(serialize);
 }
 
 export async function getMyKitchenLeads(data: TokenInput) {
   const user = await verifySessionToken(data.token);
   if (!user) throw new Error("Unauthorized");
   const db = await getMongoDb();
-  const kitchens = await db.collection("vendors").find({ owner_email: user.email.toLowerCase(), status: "approved" }).project({ _id: 1 }).toArray();
+  const kitchens = await db.collection("vendors").find({ owner_email: user.email.toLowerCase(), status: "approved", fssai_verification_status: "verified", deleted_at: null }).project({ _id: 1 }).toArray();
   const ids = kitchens.map((item) => item["_id"]?.toHexString()).filter(Boolean);
   if (!ids.length) return [];
-  return (await db.collection("leads").find({ $or: [{ invited_vendor_ids: { $in: ids } }, { assigned_vendor_id: { $in: ids } }] }).sort({ event_date: 1 }).toArray()).map(serialize);
+  const leads = await db.collection("leads").find({ deleted_at: null, $or: [{ invited_vendor_ids: { $in: ids } }, { assigned_vendor_id: { $in: ids } }] }).sort({ event_date: 1 }).toArray();
+  return leads.flatMap((lead) => ids.filter((id) => {
+    const assigned = lead["assigned_vendor_id"] === id;
+    const invited = (lead["invited_vendor_ids"] as string[] | undefined)?.includes(id);
+    const declined = (lead["vendor_bids"] as Array<{ vendor_id: string; response: string }> | undefined)?.some((bid) => bid.vendor_id === id && bid.response === "declined");
+    return assigned || (invited && !declined && !CONFIRMED_STATUSES.includes(lead["status"]));
+  }).map((id) => {
+    const approval = lead["bid_approval"];
+    const unlocked = lead["assigned_vendor_id"] === id && approval?.vendor_id === id && approval?.status === "approved"
+      && lead["settlement_status"] === "paid" && CONFIRMED_STATUSES.includes(lead["status"])
+      && lead["commission_percent"] === 10 && typeof approval?.bid_total === "number"
+      && lead["kitchen_cost"] === approval.bid_total && lead["commission_amount"] === orderCommission(approval.bid_total)
+      && Boolean(lead["commission_payment_reference"] && lead["commission_paid_at"] && lead["commission_verified_by"]);
+    return {
+      id: lead["_id"].toHexString(), kitchen_vendor_id: id, event_type: lead["event_type"], meal_format: lead["meal_format"],
+      event_date: lead["event_date"], location: lead["location"], guests: lead["guests"], setup: lead["setup"],
+      menu: lead["menu"], status: lead["status"], assigned_vendor_id: lead["assigned_vendor_id"],
+      selected_bid_per_plate: lead["assigned_vendor_id"] === id ? lead["selected_bid_per_plate"] : null,
+      bid_approval: lead["bid_approval"]?.vendor_id === id ? lead["bid_approval"] : null,
+      contact_name: unlocked ? lead["contact_name"] : null, phone: unlocked ? lead["phone"] : null,
+    };
+  }));
 }
 
 export async function saveKitchenRate(data: z.infer<typeof kitchenRateSchema>) {
@@ -111,7 +131,7 @@ export async function saveKitchenRate(data: z.infer<typeof kitchenRateSchema>) {
   if (!user) throw new Error("Unauthorized");
   const db = await getMongoDb();
   const field = data.slot === "extra" ? "extra_rate.price_per_plate" : "price_per_plate";
-  const filter: Record<string, unknown> = { _id: new ObjectId(data.id), owner_email: user.email.toLowerCase(), status: "approved" };
+  const filter: Record<string, unknown> = { _id: new ObjectId(data.id), owner_email: user.email.toLowerCase(), status: "approved", deleted_at: null };
   if (data.slot === "extra") filter["extra_rate"] = { $ne: null };
   const result = await db.collection("vendors").updateOne(filter, { $set: { [field]: data.rate } });
   if (!result.matchedCount) throw new Error("Forbidden");
@@ -121,17 +141,46 @@ export async function saveKitchenRate(data: z.infer<typeof kitchenRateSchema>) {
 export async function getAdminData(data: TokenInput) {
   await requireAdmin(data.token);
   const db = await getMongoDb();
-  const [leads, vendors] = await Promise.all([db.collection("leads").find({}).sort({ event_date: 1 }).toArray(), db.collection("vendors").find({}).sort({ created_at: -1 }).toArray()]);
+  const [leads, vendors] = await Promise.all([db.collection("leads").find({ deleted_at: null }).sort({ event_date: 1 }).toArray(), db.collection("vendors").find({ deleted_at: null }).sort({ created_at: -1 }).toArray()]);
   return { leads: leads.map(serialize), vendors: vendors.map(serialize) };
+}
+
+export async function deleteRecord(data: z.infer<typeof deleteRecordSchema>) {
+  const admin = await requireAdmin(data.token);
+  const db = await getMongoDb();
+  const result = await db.collection(data.kind === "lead" ? "leads" : "vendors").updateOne(
+    { _id: new ObjectId(data.id), deleted_at: null },
+    { $set: { deleted_at: new Date(), deleted_by: admin.email } },
+  );
+  if (!result.matchedCount) throw new Error("Record not found");
+  return { success: true } as const;
+}
+
+export async function recordCommissionPayment(data: z.infer<typeof commissionPaymentSchema>) {
+  const admin = await requireAdmin(data.token);
+  const db = await getMongoDb();
+  const result = await db.collection("leads").updateOne({
+    _id: new ObjectId(data.id), deleted_at: null, status: { $in: CONFIRMED_STATUSES },
+    "bid_approval.status": "approved", settlement_status: "pending", commission_percent: 10,
+    $expr: { $and: [
+      { $eq: ["$assigned_vendor_id", "$bid_approval.vendor_id"] },
+      { $eq: ["$kitchen_cost", "$bid_approval.bid_total"] },
+      { $eq: ["$commission_amount", { $floor: { $add: [{ $divide: ["$bid_approval.bid_total", 10] }, 0.5] } }] },
+    ] },
+  }, { $set: { settlement_status: "paid", commission_payment_reference: data.reference, commission_paid_at: new Date(), commission_verified_by: admin.email } });
+  if (!result.matchedCount) throw new Error("An approved booking with a pending commission is required");
+  return { success: true } as const;
 }
 
 export async function updateLeadStatus(data: z.infer<typeof leadStatusSchema>) {
   await requireAdmin(data.token);
   const db = await getMongoDb();
-  const patch: Record<string, unknown> = { status: data.status };
-  if (data.status === "new" || data.status === "broadcasted") patch["assigned_vendor_id"] = null;
-  else if (data["assigned_vendor_id"]) patch["assigned_vendor_id"] = data["assigned_vendor_id"];
-  await db.collection("leads").updateOne({ _id: new ObjectId(data.id) }, { $set: patch });
+  const confirmed = CONFIRMED_STATUSES.includes(data.status);
+  const filter = confirmed
+    ? { _id: new ObjectId(data.id), deleted_at: null, status: { $in: CONFIRMED_STATUSES }, "bid_approval.status": "approved", $expr: { $eq: ["$assigned_vendor_id", "$bid_approval.vendor_id"] } }
+    : { _id: new ObjectId(data.id), deleted_at: null, status: { $in: ["new", "broadcasted"] } };
+  const result = await db.collection("leads").updateOne(filter, { $set: { status: data.status } });
+  if (!result.matchedCount) throw new Error("Lead cannot be updated");
   return { success: true } as const;
 }
 
@@ -144,7 +193,7 @@ async function findAcceptedBid(lead: any, vendorId: string) {
 }
 
 async function getListedRate(db: Awaited<ReturnType<typeof getMongoDb>>, vendorId: string, setup?: string) {
-  const vendor = await db.collection("vendors").findOne({ _id: new ObjectId(vendorId) });
+  const vendor = await db.collection("vendors").findOne({ _id: new ObjectId(vendorId), status: "approved", fssai_verification_status: "verified", deleted_at: null });
   if (!vendor) throw new Error("Caterer not found");
   const extra = vendor["extra_rate"] as { price_per_plate: number; includes_all_setup: boolean } | null | undefined;
   const rate = listedRateFor({
@@ -157,12 +206,11 @@ async function getListedRate(db: Awaited<ReturnType<typeof getMongoDb>>, vendorI
 }
 
 /** Confirms a kitchen booking at the accepted bid amount. */
-async function confirmAssignment(db: Awaited<ReturnType<typeof getMongoDb>>, leadId: ObjectId, vendorId: string, bid: any, extra: Record<string, unknown> = {}) {
+async function confirmAssignment(db: Awaited<ReturnType<typeof getMongoDb>>, leadId: ObjectId, vendorId: string, bid: any, sentAt: Date, extra: Record<string, unknown> = {}) {
   const kitchenCostAmount = Number(bid.bid_total ?? 0);
-  const lead = await db.collection("leads").findOne({ _id: leadId });
-  const commissionPercent = Number(lead?.["commission_percent"] ?? process.env["CATERX_COMMISSION_PERCENT"] ?? 10);
-  const commissionAmount = Math.round(kitchenCostAmount * commissionPercent / 100);
-  await db.collection("leads").updateOne({ _id: leadId }, { $set: {
+  const commissionPercent = 10;
+  const commissionAmount = orderCommission(kitchenCostAmount, commissionPercent);
+  const result = await db.collection("leads").updateOne({ _id: leadId, deleted_at: null, status: { $in: ["new", "broadcasted"] }, "bid_approval.status": "pending_customer", "bid_approval.vendor_id": vendorId, "bid_approval.sent_at": sentAt, "bid_approval.bid_per_plate": bid.bid_per_plate, "bid_approval.bid_total": bid.bid_total }, { $set: {
     assigned_vendor_id: vendorId,
     selected_bid_per_plate: bid.bid_per_plate,
     kitchen_cost: kitchenCostAmount,
@@ -172,35 +220,28 @@ async function confirmAssignment(db: Awaited<ReturnType<typeof getMongoDb>>, lea
     status: "assigned",
     ...extra,
   } });
+  if (!result.matchedCount) throw new Error("The bid is no longer awaiting approval");
 }
 
 export async function assignLead(data: z.infer<typeof assignLeadSchema>) {
   await requireAdmin(data.token);
-  const db = await getMongoDb();
-  const lead = await db.collection("leads").findOne({ _id: new ObjectId(data.id) });
-  if (!lead) throw new Error("Lead not found");
-  if (CONFIRMED_STATUSES.includes(lead["status"])) throw new Error("This lead is already confirmed");
-  const bid = await findAcceptedBid(lead, data.vendorId);
-  const listedRate = await getListedRate(db, data.vendorId, lead["setup"]);
-  if (bidNeedsCustomerApproval(Number(bid.bid_per_plate), listedRate)) throw new Error("This bid is above the caterer's listed rate. Send it to the customer for approval.");
-  await confirmAssignment(db, new ObjectId(data.id), data.vendorId, bid);
-  return { success: true } as const;
+  throw new Error("Send the bid to the customer for approval before assignment");
 }
 
 /** Admin sends a bid above the kitchen's listed rate to the customer for approval. */
 export async function sendBidToCustomer(data: z.infer<typeof sendBidSchema>) {
   await requireAdmin(data.token);
   const db = await getMongoDb();
-  const lead = await db.collection("leads").findOne({ _id: new ObjectId(data.id) });
+  const lead = await db.collection("leads").findOne({ _id: new ObjectId(data.id), deleted_at: null });
   if (!lead) throw new Error("Lead not found");
+  if (!lead["user_id"]) throw new Error("A customer account is required to approve this bid");
   if (CONFIRMED_STATUSES.includes(lead["status"])) throw new Error("This lead is already confirmed");
   const current = lead["bid_approval"];
   if (current?.status === "pending_customer") throw new Error("This bid is already waiting for customer approval");
   const bid = await findAcceptedBid(lead, data.vendorId);
   const listedRate = await getListedRate(db, data.vendorId, lead["setup"]);
-  if (!bidNeedsCustomerApproval(Number(bid.bid_per_plate), listedRate)) throw new Error("This bid is within the listed rate. Assign it directly.");
   const now = new Date();
-  await db.collection("leads").updateOne({ _id: new ObjectId(data.id) }, { $set: {
+  const result = await db.collection("leads").updateOne({ _id: new ObjectId(data.id), deleted_at: null, status: { $in: ["new", "broadcasted"] }, "bid_approval.status": { $ne: "pending_customer" }, vendor_bids: { $elemMatch: { vendor_id: data.vendorId, response: "accepted", bid_per_plate: bid.bid_per_plate, bid_total: bid.bid_total } } }, { $set: {
     bid_approval: {
       vendor_id: data.vendorId,
       kitchen_name: bid.kitchen_name,
@@ -212,6 +253,7 @@ export async function sendBidToCustomer(data: z.infer<typeof sendBidSchema>) {
       decided_at: null,
     },
   } });
+  if (!result.matchedCount) throw new Error("The bid has changed or another bid is awaiting approval");
   return { success: true } as const;
 }
 
@@ -220,17 +262,20 @@ export async function decideBidApproval(data: z.infer<typeof bidDecisionSchema>)
   const user = await verifySessionToken(data.token);
   if (!user) throw new Error("Unauthorized");
   const db = await getMongoDb();
-  const lead = await db.collection("leads").findOne({ _id: new ObjectId(data.id), user_id: user.id });
+  const lead = await db.collection("leads").findOne({ _id: new ObjectId(data.id), user_id: user.id, deleted_at: null });
   if (!lead) throw new Error("Forbidden");
   const approval = lead["bid_approval"];
   if (approval?.status !== "pending_customer") throw new Error("No bid is waiting for your approval");
   const now = new Date();
   if (data.decision === "declined") {
-    await db.collection("leads").updateOne({ _id: lead["_id"] }, { $set: { "bid_approval.status": "declined", "bid_approval.decided_at": now } });
+    const result = await db.collection("leads").updateOne({ _id: lead["_id"], user_id: user.id, deleted_at: null, "bid_approval.status": "pending_customer", "bid_approval.vendor_id": approval.vendor_id, "bid_approval.sent_at": approval.sent_at }, { $set: { "bid_approval.status": "declined", "bid_approval.decided_at": now } });
+    if (!result.matchedCount) throw new Error("The bid is no longer awaiting approval");
     return { success: true } as const;
   }
   const bid = await findAcceptedBid(lead, approval.vendor_id);
-  await confirmAssignment(db, lead["_id"], approval.vendor_id, bid, {
+  if (bid.bid_per_plate !== approval.bid_per_plate || bid.bid_total !== approval.bid_total) throw new Error("The bid has changed");
+  await getListedRate(db, approval.vendor_id, lead["setup"]);
+  await confirmAssignment(db, lead["_id"], approval.vendor_id, bid, approval.sent_at, {
     "bid_approval.status": "approved",
     "bid_approval.decided_at": now,
   });
@@ -240,7 +285,7 @@ export async function decideBidApproval(data: z.infer<typeof bidDecisionSchema>)
 export async function reviewVendor(data: z.infer<typeof reviewVendorSchema>) {
   const admin = await requireAdmin(data.token);
   const db = await getMongoDb();
-  const current = await db.collection("vendors").findOne({ _id: new ObjectId(data.id) });
+  const current = await db.collection("vendors").findOne({ _id: new ObjectId(data.id), deleted_at: null });
   if (!current) throw new Error("Vendor not found");
 
   const patch: Record<string, unknown> = { status: data.status };
@@ -274,12 +319,13 @@ export async function reviewVendor(data: z.infer<typeof reviewVendorSchema>) {
 export async function sendLeadRfq(data: z.infer<typeof rfqSchema>) {
   await requireAdmin(data.token);
   const db = await getMongoDb();
-  const lead = await db.collection("leads").findOne({ _id: new ObjectId(data.leadId) });
+  const lead = await db.collection("leads").findOne({ _id: new ObjectId(data.leadId), deleted_at: null });
   if (!lead) throw new Error("Lead not found");
+  if (CONFIRMED_STATUSES.includes(lead["status"])) throw new Error("This lead is already confirmed");
   const allSetup = lead["setup"] === "all_setup";
   const vendors = await db.collection("vendors").find({
     _id: { $in: data.vendorIds.map((id) => new ObjectId(id)) },
-    status: "approved",
+    status: "approved", deleted_at: null,
     fssai_verification_status: "verified",
     $or: allSetup
       ? [{ includes_all_setup: true }, { "extra_rate.includes_all_setup": true }]
@@ -287,7 +333,8 @@ export async function sendLeadRfq(data: z.infer<typeof rfqSchema>) {
   }).project({ _id: 1 }).toArray();
   if (!vendors.length) throw new Error("No verified approved caterers selected");
   const invitedVendorIds = vendors.map((vendor) => vendor["_id"]!.toHexString());
-  await db.collection("leads").updateOne({ _id: new ObjectId(data.leadId) }, { $set: { status: "broadcasted", invited_vendor_ids: invitedVendorIds, assigned_vendor_id: null } });
+  const result = await db.collection("leads").updateOne({ _id: new ObjectId(data.leadId), deleted_at: null, status: { $in: ["new", "broadcasted"] } }, { $set: { status: "broadcasted" }, $addToSet: { invited_vendor_ids: { $each: invitedVendorIds } } });
+  if (!result.matchedCount) throw new Error("This lead is no longer open");
   return { success: true, invitedVendorIds } as const;
 }
 
@@ -295,16 +342,16 @@ export async function submitKitchenBid(data: z.infer<typeof bidSchema>) {
   const user = await verifySessionToken(data.token);
   if (!user) throw new Error("Unauthorized");
   const db = await getMongoDb();
-  const vendor = await db.collection("vendors").findOne({ _id: new ObjectId(data.vendorId), owner_email: user.email.toLowerCase(), status: "approved", fssai_verification_status: "verified" });
+  const vendor = await db.collection("vendors").findOne({ _id: new ObjectId(data.vendorId), owner_email: user.email.toLowerCase(), status: "approved", fssai_verification_status: "verified", deleted_at: null });
   if (!vendor) throw new Error("Forbidden or caterer not verified");
-  const lead = await db.collection("leads").findOne({ _id: new ObjectId(data.leadId) });
+  const lead = await db.collection("leads").findOne({ _id: new ObjectId(data.leadId), deleted_at: null });
   if (!lead) throw new Error("Lead not found");
   const invited = (lead["invited_vendor_ids"] as string[] | undefined)?.includes(data.vendorId) ?? lead["assigned_vendor_id"] === data.vendorId;
   if (!invited) throw new Error("This caterer was not invited to bid");
+  if (lead["status"] !== "broadcasted" || lead["bid_approval"]?.status === "pending_customer") throw new Error("This RFQ is no longer open for responses");
+  if ((lead["vendor_bids"] as Array<{ vendor_id: string; response: string }> | undefined)?.some((bid) => bid.vendor_id === data.vendorId && bid.response === "declined")) throw new Error("This RFQ has been declined");
   if (data.response === "accepted" && data.bidPerPlate === undefined) throw new Error("Bid per plate is required");
 
-  const bids = Array.isArray(lead["vendor_bids"]) ? lead["vendor_bids"] as any[] : [];
-  const existingIndex = bids.findIndex((bid: any) => bid.vendor_id === data.vendorId);
   const bid = {
     vendor_id: data.vendorId,
     kitchen_name: vendor["kitchen_name"],
@@ -314,7 +361,14 @@ export async function submitKitchenBid(data: z.infer<typeof bidSchema>) {
     note: data.note?.trim() || "",
     responded_at: new Date(),
   };
-  if (existingIndex >= 0) bids[existingIndex] = bid; else bids.push(bid);
-  await db.collection("leads").updateOne({ _id: new ObjectId(data.leadId) }, { $set: { vendor_bids: bids } });
+  const result = await db.collection("leads").updateOne({
+    _id: new ObjectId(data.leadId), deleted_at: null, status: "broadcasted", invited_vendor_ids: data.vendorId,
+    "bid_approval.status": { $ne: "pending_customer" },
+    vendor_bids: { $not: { $elemMatch: { vendor_id: data.vendorId, response: "declined" } } },
+  }, [{ $set: { vendor_bids: { $concatArrays: [
+    { $filter: { input: { $ifNull: ["$vendor_bids", []] }, as: "bid", cond: { $ne: ["$$bid.vendor_id", data.vendorId] } } },
+    [ { $literal: bid } ],
+  ] } } }]);
+  if (!result.matchedCount) throw new Error("This RFQ is no longer open for responses");
   return { success: true } as const;
 }

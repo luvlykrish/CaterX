@@ -87,6 +87,7 @@ export function LeadModal({ open, onOpenChange, quote, est, menu, onRemoveMenu }
               <DialogTitle className="font-display text-2xl">Get your custom proposal</DialogTitle>
               <DialogDescription>
                 {quote.guests} pax · {quote.diet} · {quote.format} · {SETUP_LABEL[quote.setup]} — {inr(est.min)}–{inr(est.max)}/plate
+                {" "}Sign in before submitting to approve a caterer's bid in My Requests. Guest requests cannot be confirmed online.
               </DialogDescription>
             </DialogHeader>
             <form onSubmit={submit} className="grid gap-4">

@@ -103,7 +103,7 @@ export async function verifySessionToken(token: string | null | undefined): Prom
     const db = await getMongoDb();
     const record = await db.collection("users").findOne({ _id: ObjectId.createFromHexString(payload.sub) });
     if (!record?.["email_verified"] || record["email"] !== payload["email"]) return null;
-    return { id: payload.sub, email: payload["email"] as string, role: payload["role"] === "admin" ? "admin" : "user" };
+    return { id: payload.sub, email: record["email"], role: record["role"] === "admin" ? "admin" : "user" };
   } catch {
     return null;
   }

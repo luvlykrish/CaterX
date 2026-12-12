@@ -77,7 +77,7 @@ function KitchenDashboard() {
   };
 
   const respondToRfq = async (leadId: string, vendorId: string, response: "accepted" | "declined") => {
-    const bidPerPlate = response === "accepted" ? Number(bidDrafts[leadId]) : undefined;
+    const bidPerPlate = response === "accepted" ? Number(bidDrafts[`${leadId}:${vendorId}`]) : undefined;
     if (response === "accepted" && (!Number.isInteger(bidPerPlate) || (bidPerPlate ?? 0) < 50 || (bidPerPlate ?? 0) > 5000)) {
       toast.error("Enter a whole-rupee bid from ₹50 to ₹5,000 per plate");
       return;
@@ -187,14 +187,15 @@ function KitchenDashboard() {
             )}
             <div className="grid gap-3 md:grid-cols-2">
               {assignedLeads.map((lead) => {
-                const kitchen = ownKitchens.find((item) => lead.assigned_vendor_id === item.id || lead.invited_vendor_ids?.includes(item.id));
+                const kitchen = ownKitchens.find((item) => lead.kitchen_vendor_id === item.id);
                 if (!kitchen) return null;
+                const bidKey = `${lead.id}:${kitchen.id}`;
                 return (
-                  <article key={lead.id} className="border bg-card p-5">
+                  <article key={`${lead.id}-${kitchen.id}`} className="border bg-card p-5">
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <h3 className="font-semibold">{lead.event_type} · {lead.meal_format}</h3>
-                        <p className="text-sm text-muted-foreground">{lead.contact_name} · {lead.phone}</p>
+                        <p className="text-sm text-muted-foreground">{lead.phone ? `${lead.contact_name} · ${lead.phone}` : "Contact details available after customer approval and commission payment"}</p>
                       </div>
                       <span className="bg-secondary px-2.5 py-1 text-xs font-semibold text-secondary-foreground">
                         {lead.assigned_vendor_id === kitchen.id ? (STATUS_LABEL[lead.status] ?? lead.status) : "Not Assigned"}
@@ -233,19 +234,19 @@ function KitchenDashboard() {
                     {lead.status === "broadcasted" && (
                       <div className="mt-4 flex gap-3">
                         <div className="grid w-full gap-1.5">
-                          <Label htmlFor={`bid-${lead.id}`}>Your bid (₹)</Label>
+                          <Label htmlFor={`bid-${bidKey}`}>Your bid (₹)</Label>
                           <Input
-                            id={`bid-${lead.id}`}
+                            id={`bid-${bidKey}`}
                             type="number"
                             inputMode="numeric"
                             min={50}
                             max={5000}
                             step={1}
-                            value={bidDrafts[lead.id]}
-                            onChange={(event) => setBidDrafts((drafts) => ({ ...drafts, [lead.id]: event.target.value }))}
+                            value={bidDrafts[bidKey] ?? ""}
+                            onChange={(event) => setBidDrafts((drafts) => ({ ...drafts, [bidKey]: event.target.value }))}
                           />
                         </div>
-                        <Button disabled={!Number.isInteger(Number(bidDrafts[lead.id])) || Number(bidDrafts[lead.id]) < 50 || Number(bidDrafts[lead.id]) > 5000} onClick={() => void respondToRfq(lead.id, kitchen.id, "accepted")}>Submit bid</Button>
+                        <Button disabled={!Number.isInteger(Number(bidDrafts[bidKey])) || Number(bidDrafts[bidKey]) < 50 || Number(bidDrafts[bidKey]) > 5000} onClick={() => void respondToRfq(lead.id, kitchen.id, "accepted")}>Submit bid</Button>
                         <Button variant="destructive" onClick={() => void respondToRfq(lead.id, kitchen.id, "declined")}>Decline RFQ</Button>
                       </div>
                     )}

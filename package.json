@@ -7,6 +7,8 @@
     "dev": "node scripts/run-with-encrypted-smtp.mjs dev",
     "build": "vite build",
     "start": "node scripts/run-with-encrypted-smtp.mjs start",
+    "migrate:rfq": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --experimental-strip-types scripts/migrate-rfq.ts",
+    "worker:expire-rfqs": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --experimental-strip-types scripts/expire-rfqs.ts",
     "build:dev": "vite build --mode development",
     "preview": "node scripts/run-with-encrypted-smtp.mjs preview",
     "lint": "eslint .",

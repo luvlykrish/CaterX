@@ -17,6 +17,19 @@ import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedKitchenRouteImport } from './routes/_authenticated/kitchen'
+import { Route as ApiRfqsRouteImport } from './routes/api.rfqs'
+import { Route as ApiAdminCommissionsRouteImport } from './routes/api.admin.commissions'
+import { Route as ApiAdminManualCommissionsRouteImport } from './routes/api.admin.manual-commissions'
+import { Route as ApiAdminPaymentSettingsRouteImport } from './routes/api.admin.payment-settings'
+import { Route as ApiBookingsCheckoutRouteImport } from './routes/api.bookings.checkout'
+import { Route as ApiWebhooksPaymentRouteImport } from './routes/api.webhooks.payment'
+import { Route as ApiQuotesQuoteIdSamplePlateRouteImport } from './routes/api.quotes.$quoteId.sample-plate'
+import { Route as ApiQuotesQuoteIdSelectRouteImport } from './routes/api.quotes.$quoteId.select'
+import { Route as ApiRfqsIdQuotesRouteImport } from './routes/api.rfqs.$id.quotes'
+import { Route as ApiSamplePlatesIdStatusRouteImport } from './routes/api.sample-plates.$id.status'
+import { Route as ApiAdminBookingsIdManualCommissionRouteImport } from './routes/api.admin.bookings.$id.manual-commission'
+import { Route as ApiAdminBookingsIdSyncPayoutRouteImport } from './routes/api.admin.bookings.$id.sync-payout'
+import { Route as ApiAdminCaterersIdLinkedAccountRouteImport } from './routes/api.admin.caterers.$id.linked-account'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -57,6 +70,76 @@ const AuthenticatedKitchenRoute = AuthenticatedKitchenRouteImport.update({
   path: '/kitchen',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiRfqsRoute = ApiRfqsRouteImport.update({
+  id: '/api/rfqs',
+  path: '/api/rfqs',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAdminCommissionsRoute = ApiAdminCommissionsRouteImport.update({
+  id: '/api/admin/commissions',
+  path: '/api/admin/commissions',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAdminManualCommissionsRoute =
+  ApiAdminManualCommissionsRouteImport.update({
+    id: '/api/admin/manual-commissions',
+    path: '/api/admin/manual-commissions',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiAdminPaymentSettingsRoute = ApiAdminPaymentSettingsRouteImport.update({
+  id: '/api/admin/payment-settings',
+  path: '/api/admin/payment-settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiBookingsCheckoutRoute = ApiBookingsCheckoutRouteImport.update({
+  id: '/api/bookings/checkout',
+  path: '/api/bookings/checkout',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiWebhooksPaymentRoute = ApiWebhooksPaymentRouteImport.update({
+  id: '/api/webhooks/payment',
+  path: '/api/webhooks/payment',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiQuotesQuoteIdSamplePlateRoute =
+  ApiQuotesQuoteIdSamplePlateRouteImport.update({
+    id: '/api/quotes/$quoteId/sample-plate',
+    path: '/api/quotes/$quoteId/sample-plate',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiQuotesQuoteIdSelectRoute = ApiQuotesQuoteIdSelectRouteImport.update({
+  id: '/api/quotes/$quoteId/select',
+  path: '/api/quotes/$quoteId/select',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiRfqsIdQuotesRoute = ApiRfqsIdQuotesRouteImport.update({
+  id: '/$id/quotes',
+  path: '/$id/quotes',
+  getParentRoute: () => ApiRfqsRoute,
+} as any)
+const ApiSamplePlatesIdStatusRoute = ApiSamplePlatesIdStatusRouteImport.update({
+  id: '/api/sample-plates/$id/status',
+  path: '/api/sample-plates/$id/status',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAdminBookingsIdManualCommissionRoute =
+  ApiAdminBookingsIdManualCommissionRouteImport.update({
+    id: '/api/admin/bookings/$id/manual-commission',
+    path: '/api/admin/bookings/$id/manual-commission',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiAdminBookingsIdSyncPayoutRoute =
+  ApiAdminBookingsIdSyncPayoutRouteImport.update({
+    id: '/api/admin/bookings/$id/sync-payout',
+    path: '/api/admin/bookings/$id/sync-payout',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiAdminCaterersIdLinkedAccountRoute =
+  ApiAdminCaterersIdLinkedAccountRouteImport.update({
+    id: '/api/admin/caterers/$id/linked-account',
+    path: '/api/admin/caterers/$id/linked-account',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -66,6 +149,19 @@ export interface FileRoutesByFullPath {
   '/account': typeof AuthenticatedAccountRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/kitchen': typeof AuthenticatedKitchenRoute
+  '/api/rfqs': typeof ApiRfqsRouteWithChildren
+  '/api/admin/commissions': typeof ApiAdminCommissionsRoute
+  '/api/admin/manual-commissions': typeof ApiAdminManualCommissionsRoute
+  '/api/admin/payment-settings': typeof ApiAdminPaymentSettingsRoute
+  '/api/bookings/checkout': typeof ApiBookingsCheckoutRoute
+  '/api/webhooks/payment': typeof ApiWebhooksPaymentRoute
+  '/api/quotes/$quoteId/sample-plate': typeof ApiQuotesQuoteIdSamplePlateRoute
+  '/api/quotes/$quoteId/select': typeof ApiQuotesQuoteIdSelectRoute
+  '/api/rfqs/$id/quotes': typeof ApiRfqsIdQuotesRoute
+  '/api/sample-plates/$id/status': typeof ApiSamplePlatesIdStatusRoute
+  '/api/admin/bookings/$id/manual-commission': typeof ApiAdminBookingsIdManualCommissionRoute
+  '/api/admin/bookings/$id/sync-payout': typeof ApiAdminBookingsIdSyncPayoutRoute
+  '/api/admin/caterers/$id/linked-account': typeof ApiAdminCaterersIdLinkedAccountRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -75,6 +171,19 @@ export interface FileRoutesByTo {
   '/account': typeof AuthenticatedAccountRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/kitchen': typeof AuthenticatedKitchenRoute
+  '/api/rfqs': typeof ApiRfqsRouteWithChildren
+  '/api/admin/commissions': typeof ApiAdminCommissionsRoute
+  '/api/admin/manual-commissions': typeof ApiAdminManualCommissionsRoute
+  '/api/admin/payment-settings': typeof ApiAdminPaymentSettingsRoute
+  '/api/bookings/checkout': typeof ApiBookingsCheckoutRoute
+  '/api/webhooks/payment': typeof ApiWebhooksPaymentRoute
+  '/api/quotes/$quoteId/sample-plate': typeof ApiQuotesQuoteIdSamplePlateRoute
+  '/api/quotes/$quoteId/select': typeof ApiQuotesQuoteIdSelectRoute
+  '/api/rfqs/$id/quotes': typeof ApiRfqsIdQuotesRoute
+  '/api/sample-plates/$id/status': typeof ApiSamplePlatesIdStatusRoute
+  '/api/admin/bookings/$id/manual-commission': typeof ApiAdminBookingsIdManualCommissionRoute
+  '/api/admin/bookings/$id/sync-payout': typeof ApiAdminBookingsIdSyncPayoutRoute
+  '/api/admin/caterers/$id/linked-account': typeof ApiAdminCaterersIdLinkedAccountRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -86,6 +195,19 @@ export interface FileRoutesById {
   '/_authenticated/account': typeof AuthenticatedAccountRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/kitchen': typeof AuthenticatedKitchenRoute
+  '/api/rfqs': typeof ApiRfqsRouteWithChildren
+  '/api/admin/commissions': typeof ApiAdminCommissionsRoute
+  '/api/admin/manual-commissions': typeof ApiAdminManualCommissionsRoute
+  '/api/admin/payment-settings': typeof ApiAdminPaymentSettingsRoute
+  '/api/bookings/checkout': typeof ApiBookingsCheckoutRoute
+  '/api/webhooks/payment': typeof ApiWebhooksPaymentRoute
+  '/api/quotes/$quoteId/sample-plate': typeof ApiQuotesQuoteIdSamplePlateRoute
+  '/api/quotes/$quoteId/select': typeof ApiQuotesQuoteIdSelectRoute
+  '/api/rfqs/$id/quotes': typeof ApiRfqsIdQuotesRoute
+  '/api/sample-plates/$id/status': typeof ApiSamplePlatesIdStatusRoute
+  '/api/admin/bookings/$id/manual-commission': typeof ApiAdminBookingsIdManualCommissionRoute
+  '/api/admin/bookings/$id/sync-payout': typeof ApiAdminBookingsIdSyncPayoutRoute
+  '/api/admin/caterers/$id/linked-account': typeof ApiAdminCaterersIdLinkedAccountRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -97,6 +219,19 @@ export interface FileRouteTypes {
     | '/account'
     | '/admin'
     | '/kitchen'
+    | '/api/rfqs'
+    | '/api/admin/commissions'
+    | '/api/admin/manual-commissions'
+    | '/api/admin/payment-settings'
+    | '/api/bookings/checkout'
+    | '/api/webhooks/payment'
+    | '/api/quotes/$quoteId/sample-plate'
+    | '/api/quotes/$quoteId/select'
+    | '/api/rfqs/$id/quotes'
+    | '/api/sample-plates/$id/status'
+    | '/api/admin/bookings/$id/manual-commission'
+    | '/api/admin/bookings/$id/sync-payout'
+    | '/api/admin/caterers/$id/linked-account'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -106,6 +241,19 @@ export interface FileRouteTypes {
     | '/account'
     | '/admin'
     | '/kitchen'
+    | '/api/rfqs'
+    | '/api/admin/commissions'
+    | '/api/admin/manual-commissions'
+    | '/api/admin/payment-settings'
+    | '/api/bookings/checkout'
+    | '/api/webhooks/payment'
+    | '/api/quotes/$quoteId/sample-plate'
+    | '/api/quotes/$quoteId/select'
+    | '/api/rfqs/$id/quotes'
+    | '/api/sample-plates/$id/status'
+    | '/api/admin/bookings/$id/manual-commission'
+    | '/api/admin/bookings/$id/sync-payout'
+    | '/api/admin/caterers/$id/linked-account'
   id:
     | '__root__'
     | '/'
@@ -116,6 +264,19 @@ export interface FileRouteTypes {
     | '/_authenticated/account'
     | '/_authenticated/admin'
     | '/_authenticated/kitchen'
+    | '/api/rfqs'
+    | '/api/admin/commissions'
+    | '/api/admin/manual-commissions'
+    | '/api/admin/payment-settings'
+    | '/api/bookings/checkout'
+    | '/api/webhooks/payment'
+    | '/api/quotes/$quoteId/sample-plate'
+    | '/api/quotes/$quoteId/select'
+    | '/api/rfqs/$id/quotes'
+    | '/api/sample-plates/$id/status'
+    | '/api/admin/bookings/$id/manual-commission'
+    | '/api/admin/bookings/$id/sync-payout'
+    | '/api/admin/caterers/$id/linked-account'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -124,6 +285,18 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   PartnersRoute: typeof PartnersRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
+  ApiRfqsRoute: typeof ApiRfqsRouteWithChildren
+  ApiAdminCommissionsRoute: typeof ApiAdminCommissionsRoute
+  ApiAdminManualCommissionsRoute: typeof ApiAdminManualCommissionsRoute
+  ApiAdminPaymentSettingsRoute: typeof ApiAdminPaymentSettingsRoute
+  ApiBookingsCheckoutRoute: typeof ApiBookingsCheckoutRoute
+  ApiWebhooksPaymentRoute: typeof ApiWebhooksPaymentRoute
+  ApiQuotesQuoteIdSamplePlateRoute: typeof ApiQuotesQuoteIdSamplePlateRoute
+  ApiQuotesQuoteIdSelectRoute: typeof ApiQuotesQuoteIdSelectRoute
+  ApiSamplePlatesIdStatusRoute: typeof ApiSamplePlatesIdStatusRoute
+  ApiAdminBookingsIdManualCommissionRoute: typeof ApiAdminBookingsIdManualCommissionRoute
+  ApiAdminBookingsIdSyncPayoutRoute: typeof ApiAdminBookingsIdSyncPayoutRoute
+  ApiAdminCaterersIdLinkedAccountRoute: typeof ApiAdminCaterersIdLinkedAccountRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -184,6 +357,97 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedKitchenRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/rfqs': {
+      id: '/api/rfqs'
+      path: '/api/rfqs'
+      fullPath: '/api/rfqs'
+      preLoaderRoute: typeof ApiRfqsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/admin/commissions': {
+      id: '/api/admin/commissions'
+      path: '/api/admin/commissions'
+      fullPath: '/api/admin/commissions'
+      preLoaderRoute: typeof ApiAdminCommissionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/admin/manual-commissions': {
+      id: '/api/admin/manual-commissions'
+      path: '/api/admin/manual-commissions'
+      fullPath: '/api/admin/manual-commissions'
+      preLoaderRoute: typeof ApiAdminManualCommissionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/admin/payment-settings': {
+      id: '/api/admin/payment-settings'
+      path: '/api/admin/payment-settings'
+      fullPath: '/api/admin/payment-settings'
+      preLoaderRoute: typeof ApiAdminPaymentSettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/bookings/checkout': {
+      id: '/api/bookings/checkout'
+      path: '/api/bookings/checkout'
+      fullPath: '/api/bookings/checkout'
+      preLoaderRoute: typeof ApiBookingsCheckoutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/webhooks/payment': {
+      id: '/api/webhooks/payment'
+      path: '/api/webhooks/payment'
+      fullPath: '/api/webhooks/payment'
+      preLoaderRoute: typeof ApiWebhooksPaymentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/quotes/$quoteId/sample-plate': {
+      id: '/api/quotes/$quoteId/sample-plate'
+      path: '/api/quotes/$quoteId/sample-plate'
+      fullPath: '/api/quotes/$quoteId/sample-plate'
+      preLoaderRoute: typeof ApiQuotesQuoteIdSamplePlateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/quotes/$quoteId/select': {
+      id: '/api/quotes/$quoteId/select'
+      path: '/api/quotes/$quoteId/select'
+      fullPath: '/api/quotes/$quoteId/select'
+      preLoaderRoute: typeof ApiQuotesQuoteIdSelectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/rfqs/$id/quotes': {
+      id: '/api/rfqs/$id/quotes'
+      path: '/$id/quotes'
+      fullPath: '/api/rfqs/$id/quotes'
+      preLoaderRoute: typeof ApiRfqsIdQuotesRouteImport
+      parentRoute: typeof ApiRfqsRoute
+    }
+    '/api/sample-plates/$id/status': {
+      id: '/api/sample-plates/$id/status'
+      path: '/api/sample-plates/$id/status'
+      fullPath: '/api/sample-plates/$id/status'
+      preLoaderRoute: typeof ApiSamplePlatesIdStatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/admin/bookings/$id/manual-commission': {
+      id: '/api/admin/bookings/$id/manual-commission'
+      path: '/api/admin/bookings/$id/manual-commission'
+      fullPath: '/api/admin/bookings/$id/manual-commission'
+      preLoaderRoute: typeof ApiAdminBookingsIdManualCommissionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/admin/bookings/$id/sync-payout': {
+      id: '/api/admin/bookings/$id/sync-payout'
+      path: '/api/admin/bookings/$id/sync-payout'
+      fullPath: '/api/admin/bookings/$id/sync-payout'
+      preLoaderRoute: typeof ApiAdminBookingsIdSyncPayoutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/admin/caterers/$id/linked-account': {
+      id: '/api/admin/caterers/$id/linked-account'
+      path: '/api/admin/caterers/$id/linked-account'
+      fullPath: '/api/admin/caterers/$id/linked-account'
+      preLoaderRoute: typeof ApiAdminCaterersIdLinkedAccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -202,12 +466,36 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
 const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
+interface ApiRfqsRouteChildren {
+  ApiRfqsIdQuotesRoute: typeof ApiRfqsIdQuotesRoute
+}
+
+const ApiRfqsRouteChildren: ApiRfqsRouteChildren = {
+  ApiRfqsIdQuotesRoute: ApiRfqsIdQuotesRoute,
+}
+
+const ApiRfqsRouteWithChildren =
+  ApiRfqsRoute._addFileChildren(ApiRfqsRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   PartnersRoute: PartnersRoute,
   VerifyEmailRoute: VerifyEmailRoute,
+  ApiRfqsRoute: ApiRfqsRouteWithChildren,
+  ApiAdminCommissionsRoute: ApiAdminCommissionsRoute,
+  ApiAdminManualCommissionsRoute: ApiAdminManualCommissionsRoute,
+  ApiAdminPaymentSettingsRoute: ApiAdminPaymentSettingsRoute,
+  ApiBookingsCheckoutRoute: ApiBookingsCheckoutRoute,
+  ApiWebhooksPaymentRoute: ApiWebhooksPaymentRoute,
+  ApiQuotesQuoteIdSamplePlateRoute: ApiQuotesQuoteIdSamplePlateRoute,
+  ApiQuotesQuoteIdSelectRoute: ApiQuotesQuoteIdSelectRoute,
+  ApiSamplePlatesIdStatusRoute: ApiSamplePlatesIdStatusRoute,
+  ApiAdminBookingsIdManualCommissionRoute:
+    ApiAdminBookingsIdManualCommissionRoute,
+  ApiAdminBookingsIdSyncPayoutRoute: ApiAdminBookingsIdSyncPayoutRoute,
+  ApiAdminCaterersIdLinkedAccountRoute: ApiAdminCaterersIdLinkedAccountRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

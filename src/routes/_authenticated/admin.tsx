@@ -11,7 +11,8 @@ import { Input } from "@/components/ui/input";
 import { inr, kitchenCost, listedRateFor, SETUP_LABEL } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 import { useSessionUser } from "@/hooks/use-session";
-import { getAdminData, updateLeadStatus, assignLead, sendBidToCustomer, sendLeadRfq, reviewVendor as reviewMongoVendor } from "@/lib/mongo-data.functions";
+import { getAdminData, deleteRecord, recordCommissionPayment, sendBidToCustomer, sendLeadRfq, reviewVendor as reviewMongoVendor, type SerializedVendor, type SerializedLead } from "@/lib/mongo-data.functions";
+import { CommissionLedger } from "@/components/CommissionLedger";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({
@@ -38,11 +39,16 @@ const STATUSES = [
 const meta = (v: string) => STATUSES.find((s) => s.v === v) ?? STATUSES[0];
 const CONFIRMED_STATUSES = ["assigned", "deposit", "completed"];
 const fmtDate = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+const matchesCity = (location: string, city: string) => {
+  const normalize = (value: string) => ` ${value.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+  const normalizedCity = normalize(city);
+  return normalizedCity.trim().length > 0 && normalize(location).includes(normalizedCity);
+};
 
 function Admin() {
   const qc = useQueryClient();
   const [tab, setTab] = useState("all");
-  const [view, setView] = useState<"leads" | "vendors">("leads");
+  const [view, setView] = useState<"leads" | "vendors" | "commissions">("leads");
 
   const { user, ready } = useSessionUser();
   const role = useQuery({
@@ -67,29 +73,35 @@ function Admin() {
   const approved = (vendors.data ?? []).filter((v) => v.status === "approved");
 
   const [rfqVendorIds, setRfqVendorIds] = useState<Record<string, string[]>>({});
+  const [paymentReferences, setPaymentReferences] = useState<Record<string, string>>({});
 
-  const setStatus = async (id: string, status: string) => {
-    const lead = leads.data?.find((l) => l.id === id);
-    if (status === "assigned" && !lead?.assigned_vendor_id) { toast.error("Pick a caterer and click 'Assign' first"); return; }
+  const remove = async (id: string, kind: "lead" | "vendor") => {
+    if (!window.confirm(`Remove this ${kind === "lead" ? "lead" : "partner request"}? It will be retained in the database.`)) return;
     const token = localStorage.getItem("caterx_session_token");
-    const result = await updateLeadStatus({ data: { token, id, status: status as "new" | "broadcasted" | "assigned" | "deposit" | "completed", assigned_vendor_id: lead?.assigned_vendor_id } }).catch(() => null);
-    if (!result?.success) { toast.error("Update failed"); return; }
-    toast.success("Status updated");
+    const result = await deleteRecord({ data: { token, id, kind } }).catch(() => null);
+    if (!result?.success) { toast.error("Could not remove record"); return; }
+    toast.success("Record removed");
     qc.invalidateQueries({ queryKey: ["admin-data"] });
   };
 
-  const assign = async (id: string, vendorId: string) => {
+  const recordPayment = async (id: string) => {
+    const reference = paymentReferences[id]?.trim();
+    if (!reference) { toast.error("Enter a verified payment reference"); return; }
+    if (!window.confirm("Confirm that the full 10% commission has been received and verified? This releases the customer's contact details to the assigned caterer.")) return;
     const token = localStorage.getItem("caterx_session_token");
-    const result = await assignLead({ data: { token, id, vendorId } }).catch(() => null);
-    if (!result?.success) { toast.error("Assign failed"); return; }
-    toast.success(`Assigned to ${approved.find((v) => v.id === vendorId)?.kitchen_name}`);
+    const result = await recordCommissionPayment({ data: { token, id, reference } }).catch(() => null);
+    if (!result?.success) { toast.error("Could not record commission payment"); return; }
+    toast.success("Commission payment recorded");
     qc.invalidateQueries({ queryKey: ["admin-data"] });
   };
 
   const sendToCustomer = async (id: string, vendorId: string) => {
     const token = localStorage.getItem("caterx_session_token");
-    const result = await sendBidToCustomer({ data: { token, id, vendorId } }).catch(() => null);
-    if (!result?.success) { toast.error("Could not send the bid to the customer"); return; }
+    try {
+      await sendBidToCustomer({ data: { token, id, vendorId } });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not send the bid to the customer"); return;
+    }
     toast.success("Bid sent to the customer for approval");
     qc.invalidateQueries({ queryKey: ["admin-data"] });
   };
@@ -98,7 +110,7 @@ function Admin() {
     const digits = String(l.phone).replace(/\D/g, "");
     const number = digits.length === 10 ? `91${digits}` : digits;
     const approval = l.bid_approval;
-    const msg = `Hi ${l.contact_name}, a CaterX partner caterer has quoted ${inr(approval.bid_per_plate)}/plate (${inr(approval.bid_total)} total) for your ${l.guests}-guest event, which is above the listed rate. Approve or decline it under My Requests: ${window.location.origin}/account`;
+    const msg = `Hi ${l.contact_name}, a CaterX partner caterer has quoted ${inr(approval.bid_per_plate)}/plate (${inr(approval.bid_total)} total) for your ${l.guests}-guest event. Approve or decline it under My Requests: ${window.location.origin}/account`;
     window.open(`https://wa.me/${number}?text=${encodeURIComponent(msg)}`, "_blank");
   };
 
@@ -124,15 +136,6 @@ function Admin() {
     if (!result?.success) { toast.error("Could not link owner"); return; }
     toast.success(ownerEmail ? "Caterer account linked" : "Caterer account unlinked");
     qc.invalidateQueries({ queryKey: ["admin-data"] });
-  };
-
-  const broadcast = async (l: NonNullable<typeof leads.data>[number]) => {
-    const menuText = l.menu ? `\n🥘 Requested menu: ${l.menu.headline}\n${l.menu.items.map((item: { course: string; name: string }) => `• ${item.course}: ${item.name}`).join("\n")}` : "";
-    const msg = `🍽️ New Order: ${l.guests} Pax ${l.diet === "Pure Veg" ? "Veg" : "Non-Veg"} ${l.meal_format} (${l.event_type}) on ${fmtDate(l.event_date)}.\n📍 ${l.location}${menuText}\n💰 Your current CaterX caterer rate will be used. Review your rate in the caterer dashboard before accepting.\nReply YES to accept.`;
-    await navigator.clipboard.writeText(msg).catch(() => {});
-    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
-    toast.success("RFQ copied & opened in WhatsApp");
-    if (l.status === "new") setStatus(l.id, "broadcasted");
   };
 
   const verifyFssai = async (v: any) => {
@@ -192,12 +195,13 @@ function Admin() {
           <h1 className="text-3xl font-semibold sm:text-4xl">Partner Board</h1>
           <p className="text-muted-foreground">{leads.data?.length ?? 0} leads · pipeline {inr(pipeline)}</p>
         </div>
-        <Tabs value={view} onValueChange={(v) => setView(v as "leads" | "vendors")}>
-          <TabsList><TabsTrigger value="leads">Leads</TabsTrigger><TabsTrigger value="vendors">Caterers{(vendors.data ?? []).some((v) => v.status === "pending") && <span className="ml-1.5 rounded-full bg-amber px-1.5 text-[10px] text-amber-foreground">{(vendors.data ?? []).filter((v) => v.status === "pending").length}</span>}</TabsTrigger></TabsList>
+        <Tabs value={view} onValueChange={(v) => setView(v as "leads" | "vendors" | "commissions")}>
+          <TabsList><TabsTrigger value="leads">Leads</TabsTrigger><TabsTrigger value="vendors">Caterers{(vendors.data ?? []).some((v) => v.status === "pending") && <span className="ml-1.5 rounded-full bg-amber px-1.5 text-[10px] text-amber-foreground">{(vendors.data ?? []).filter((v) => v.status === "pending").length}</span>}</TabsTrigger><TabsTrigger value="commissions">Commissions</TabsTrigger></TabsList>
         </Tabs>
       </div>
 
-      <AnimatePresence mode="wait">
+      {view === "commissions" && <CommissionLedger />}
+      {view !== "commissions" && <AnimatePresence mode="wait">
         {view === "leads" ? (
           <motion.div key="leads" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}>
             <div className="mt-6 flex gap-2 overflow-x-auto pb-2">
@@ -211,6 +215,15 @@ function Admin() {
               {list.map((l) => {
                 const m = meta(l.status);
                 const assignedVendor = (vendors.data ?? []).find((vendor) => vendor.id === l.assigned_vendor_id);
+                const eligible = approved.filter((v) => v.fssai_verification_status === "verified" && listedRateFor(v, l.setup) != null);
+                const local = eligible.filter((v) => matchesCity(l.location, v.city));
+                const other = eligible.filter((v) => !matchesCity(l.location, v.city));
+                const vendorOption = (v: SerializedVendor) => (
+                  <label key={v.id} className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={(rfqVendorIds[l.id] ?? []).includes(v.id)} onChange={(e) => setRfqVendorIds((drafts) => ({ ...drafts, [l.id]: e.target.checked ? [...(drafts[l.id] ?? []), v.id] : (drafts[l.id] ?? []).filter((id) => id !== v.id) }))} />
+                    {v.kitchen_name} · {v.city}
+                  </label>
+                );
                 return (
                   <motion.div layout key={l.id} className="flex flex-col rounded-2xl border bg-card p-5">
                     <div className="flex items-start justify-between gap-2">
@@ -248,27 +261,30 @@ function Admin() {
                                 : <b>{inr(listedRateFor(assignedVendor, l.setup) as number)}/plate · {inr(kitchenCost(listedRateFor(assignedVendor, l.setup) as number, l.guests))} total</b>)
                             : <b>Waiting for accepted caterer bids</b>}</span>
                         {l.commission_amount != null && <span>Commission ({l.commission_percent}%): <b>{inr(l.commission_amount)}</b> · {l.settlement_status ?? "pending"}</span>}
+                        {l.settlement_status === "paid" && <span>Verified payment: {l.commission_payment_reference} · {l.commission_verified_by}</span>}
                       </div>
                     </div>
+                    {l.assigned_vendor_id && l.bid_approval?.status === "approved" && l.settlement_status === "pending" && (
+                      <div className="mt-3 grid gap-2 rounded-lg border p-3">
+                        <p className="text-sm">Verify receipt of the full 10% commission before releasing the customer's contact details.</p>
+                        <Input aria-label="Commission payment reference" placeholder="Payment reference" value={paymentReferences[l.id] ?? ""} onChange={(e) => setPaymentReferences((drafts) => ({ ...drafts, [l.id]: e.target.value }))} />
+                        <Button size="sm" onClick={() => void recordPayment(l.id)}>Record verified payment</Button>
+                      </div>
+                    )}
                     <div className="mt-4 grid gap-3 rounded-lg border p-3">
                       <p className="text-sm font-semibold">Send RFQ to verified caterers</p>
-                      {approved.filter((v) => v.fssai_verification_status === "verified").length === 0 && <p className="text-xs text-muted-foreground">No FSSAI-verified approved caterers yet.</p>}
-                      {approved.filter((v) => v.fssai_verification_status === "verified").map((v) => (
-                        <label key={v.id} className="flex items-center gap-2 text-sm">
-                          <input type="checkbox" checked={(rfqVendorIds[l.id] ?? []).includes(v.id)} onChange={(e) => setRfqVendorIds((drafts) => ({ ...drafts, [l.id]: e.target.checked ? [...(drafts[l.id] ?? []), v.id] : (drafts[l.id] ?? []).filter((id) => id !== v.id) }))} />
-                          {v.kitchen_name} · {v.city}
-                        </label>
-                      ))}
+                      {local.length ? local.map(vendorOption) : <p className="text-xs text-muted-foreground">No matching local caterers for this location and setup.</p>}
+                      {other.length > 0 && <details><summary className="cursor-pointer text-sm">Caterers in other locations ({other.length})</summary><div className="mt-2 grid gap-2">{other.map(vendorOption)}</div></details>}
                       <Button size="sm" variant="outline" disabled={CONFIRMED_STATUSES.includes(l.status) || !(rfqVendorIds[l.id]?.length)} onClick={() => void sendRfqToKitchens(l.id)}><Megaphone className="h-4 w-4" /> Send RFQ</Button>
                     </div>
                     <div className="mt-3 grid gap-2 rounded-lg border p-3">
-                      <p className="text-sm font-semibold">Caterer bids</p>
+                      <p className="text-sm font-semibold">Caterer responses</p>
+                      {(l.vendor_bids ?? []).filter((bid: NonNullable<SerializedLead["vendor_bids"]>[number]) => bid.response === "declined").map((bid: NonNullable<SerializedLead["vendor_bids"]>[number]) => <p key={bid.vendor_id} className="text-sm">{bid.kitchen_name}: Declined · {new Date(bid.responded_at).toLocaleString("en-IN")}</p>)}
                       {(l.vendor_bids ?? []).filter((bid: any) => bid.response === "accepted").length === 0 ? (
                         <p className="text-xs text-muted-foreground">Waiting for caterer acceptance and bids.</p>
                       ) : (l.vendor_bids ?? []).filter((bid: any) => bid.response === "accepted").map((bid: any) => {
                         const bidVendor = vendors.data?.find((v: any) => v.id === bid.vendor_id);
                         const listedRate = bidVendor ? (listedRateFor(bidVendor, l.setup) ?? undefined) : undefined;
-                        const aboveListedRate = listedRate !== undefined && bid.bid_per_plate > listedRate;
                         const approval = l.bid_approval?.vendor_id === bid.vendor_id ? l.bid_approval : null;
                         const confirmed = CONFIRMED_STATUSES.includes(l.status);
                         const awaitingCustomer = approval?.status === "pending_customer";
@@ -279,7 +295,6 @@ function Admin() {
                               <span className="text-muted-foreground">{inr(bid.bid_per_plate)} / plate · listed {inr(listedRate ?? 0)} · {inr(bid.bid_total)} total</span>
                               {approval && <span className="block text-xs font-semibold text-primary">Customer approval: {approval.status.replace("_", " ")}</span>}
                             </span>
-                            {aboveListedRate ? (
                               <span className="flex flex-col gap-1">
                                 <Button size="sm" variant="outline" disabled={confirmed || awaitingCustomer} onClick={() => void sendToCustomer(l.id, bid.vendor_id)}>
                                   {approval?.status === "declined" ? "Resend to customer" : "Send to customer"}
@@ -288,19 +303,13 @@ function Admin() {
                                   <Megaphone className="h-4 w-4" /> WhatsApp link
                                 </Button>
                               </span>
-                            ) : (
-                              <Button size="sm" disabled={confirmed} onClick={() => void assign(l.id, bid.vendor_id)}>Assign</Button>
-                            )}
                           </div>
                         );
                       })}
                     </div>
                     {l.assigned_vendor_id && <p className="mt-2 text-xs text-primary">Caterer confirmed{l.bid_approval?.status === "approved" ? " after customer approval" : ""}.</p>}
-                    <div className="mt-2 flex gap-2">
-                      <Button size="sm" className="flex-1" disabled={CONFIRMED_STATUSES.includes(l.status)} onClick={() => broadcast(l)}>
-                        <Megaphone className="h-4 w-4" /> Share WhatsApp RFQ
-                      </Button>
-                    </div>
+                    {!l.user_id && <p className="mt-2 text-xs text-destructive">Guest request: the customer must submit a new request while signed in to approve a bid.</p>}
+                    <Button className="mt-2" size="sm" variant="outline" onClick={() => void remove(l.id, "lead")}>Remove lead</Button>
                   </motion.div>
                 );
               })}
@@ -321,6 +330,7 @@ function Admin() {
                 <motion.div layout key={v.id} className="flex flex-col rounded-2xl border bg-card p-5">
                   <ChefHat className="h-6 w-6 text-primary" />
                   <p className="mt-3 font-semibold">{v.kitchen_name}</p>
+                  <Button className="mt-2" size="sm" variant="outline" onClick={() => void remove(v.id, "vendor")}>Remove partner request</Button>
                   <p className="text-sm text-muted-foreground">{v.city} · FSSAI {v.fssai}</p>
                   <div className="mt-3 rounded-lg border bg-muted/30 p-3">
                     <div className="mb-2 flex items-center justify-between gap-2">
@@ -363,7 +373,7 @@ function Admin() {
             </div>
           </motion.div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>}
     </main>
   );
 }

@@ -62,4 +62,13 @@ export const bidNeedsCustomerApproval = (bidPerPlate: number, listedRatePerPlate
 export const orderCommission = (kitchenCostAmount: number, commissionPercent = 10) =>
   Math.round(kitchenCostAmount * commissionPercent / 100);
 
+export function bookingSplit(grossRupees: number) {
+  const grossPaise = grossRupees * 100;
+  if (!Number.isSafeInteger(grossRupees) || grossRupees < 0 || !Number.isSafeInteger(grossPaise)) {
+    throw new Error("Invalid booking amount");
+  }
+  const commissionPaise = Math.round(grossPaise / 10);
+  return { grossPaise, commissionPaise, netPaise: grossPaise - commissionPaise };
+}
+
 export const inr = (n: number) => "₹" + n.toLocaleString("en-IN");
