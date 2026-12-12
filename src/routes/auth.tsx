@@ -1,7 +1,8 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { z } from "zod";
 import { getSession, resendVerificationEmail, signIn, signUp } from "@/lib/auth.functions";
 import { getMyKitchens } from "@/lib/mongo-data.functions";
 import { Input } from "@/components/ui/input";
@@ -10,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { SESSION_TOKEN_KEY, setSessionToken } from "@/hooks/use-session";
 
 export const Route = createFileRoute("/auth")({
+  validateSearch: z.object({ returnTo: z.enum(["proposal", "menu"]).optional() }),
   head: () => ({
     meta: [
       { title: "Sign in — CaterX" },
@@ -25,23 +27,31 @@ export const Route = createFileRoute("/auth")({
 
 function AuthPage() {
   const nav = useNavigate();
+  const { returnTo } = Route.useSearch();
   const [mode, setMode] = useState<"in" | "up">("in");
   const [email, setEmail] = useState("");
   const [pw, setPw] = useState("");
   const [busy, setBusy] = useState(false);
   const [pendingVerificationEmail, setPendingVerificationEmail] = useState<string | null>(null);
 
-  useEffect(() => {
-    const token = localStorage.getItem("caterx_session_token");
-    void getSession({ data: { token } }).then((user) => { if (user) void go(user); });
-  }, [nav]);
-
-  const go = async (user: NonNullable<Awaited<ReturnType<typeof getSession>>>) => {
+  const go = useCallback(async (user: NonNullable<Awaited<ReturnType<typeof getSession>>>) => {
+    if (returnTo) {
+      await nav({ to: "/", hash: returnTo === "menu" ? "menu-planner" : "calculator", replace: true });
+      return;
+    }
     if (user.role === "admin") { await nav({ to: "/admin", replace: true }); return; }
     const token = localStorage.getItem("caterx_session_token");
-    const kitchens = await getMyKitchens({ data: { token } }).catch(() => [] as any[]);
+    const kitchens = await getMyKitchens({ data: { token } });
     await nav({ to: kitchens.length ? "/kitchen" : "/account", replace: true });
-  };
+  }, [nav, returnTo]);
+
+  useEffect(() => {
+    const token = localStorage.getItem("caterx_session_token");
+    void getSession({ data: { token } }).then(async (user) => { if (user) await go(user); }).catch((error: unknown) => {
+      console.error("Could not check existing session or open account", error);
+      toast.error("Could not open your account. Please try again.");
+    });
+  }, [go]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -67,7 +77,12 @@ function AuthPage() {
     }
     setSessionToken(result.token);
     toast.success(mode === "in" ? "Signed in" : "Account created");
-    await go(result.user);
+    try {
+      await go(result.user);
+    } catch (error) {
+      console.error("Could not open account after sign-in", error);
+      toast.error("Signed in, but could not open your account. Please try again.");
+    }
   };
 
   const resendEmailVerification = async () => {

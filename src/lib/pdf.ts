@@ -1,6 +1,6 @@
 import type { jsPDF } from "jspdf";
 import logoUrl from "@/assets/logo.png";
-import { inr } from "./pricing";
+import { estimateDisclosure, inr, type BudgetEstimate } from "./pricing";
 
 export interface ProposalMenu {
   headline: string;
@@ -61,9 +61,7 @@ export interface ProposalData {
   format: string;
   setup?: string;
   menu?: ProposalMenu | null;
-  min: number;
-  max: number;
-  total: number;
+  estimate: BudgetEstimate | null;
 }
 
 export async function downloadProposal(d: ProposalData) {
@@ -263,17 +261,17 @@ export async function downloadProposal(d: ProposalData) {
   doc.setFont("helvetica", "bold");
   doc.setFontSize(16);
   textC(doc, C.deep);
-  doc.text(`Rs ${d.min} - Rs ${d.max}`, LEFT + 6, y + 19);
-  doc.setFontSize(18);
+  doc.text(d.estimate ? `${d.estimate.source === "lowest_rate" ? "From " : ""}${rs(d.estimate.min)}${d.estimate.min !== d.estimate.max ? ` - ${rs(d.estimate.max)}` : ""}` : "Quote needed", LEFT + 6, y + 19);
+  doc.setFontSize(12);
   textC(doc, C.emerald);
-  doc.text(rs(d.total), RIGHT - 6, y + 19, { align: "right" });
+  doc.text(d.estimate ? `${d.estimate.source === "lowest_rate" ? "From " : ""}${rs(d.estimate.totalMin)}${d.estimate.totalMin !== d.estimate.totalMax ? ` - ${rs(d.estimate.totalMax)}` : ""}` : "Quote needed", RIGHT - 6, y + 19, { align: "right" });
   y += 36;
 
   // Next steps
   sectionTitle("What happens next");
   const steps: Array<[string, string]> = [
     ["Caterer review", "Verified partner caterers see your request and menu, then send their quotes."],
-    ["Confirm and deposit", "Choose a caterer and pay the 30% deposit to lock your booking."],
+    ["Confirm booking", "Choose a caterer and confirm the final price and payment terms."],
     ["Final menu", "The final menu is confirmed with your caterer before the event day."],
   ];
   const stepGap = 4;
@@ -307,7 +305,7 @@ export async function downloadProposal(d: ProposalData) {
   textC(doc, C.muted);
   doc.text(
     doc.splitTextToSize(
-      "Includes FSSAI-licensed partner caterer, packaging/buffet setup and delivery. A 30% deposit confirms your booking. Menu ideas are suggestions; confirm allergens and final dishes with your caterer.",
+      `${d.estimate ? estimateDisclosure(d.estimate.source) : "A caterer quote is needed to determine the price."} Menus vary and custom dishes or other extras may cost more. Confirm the final menu, allergens, price and payment terms with your caterer.`,
       WIDTH,
     ),
     LEFT,

@@ -2,8 +2,9 @@ import { ObjectId } from "mongodb";
 import type { z } from "zod";
 import { getMongoDb } from "./mongodb";
 import { verifySessionToken } from "./auth.server";
-import { listedRateFor, orderCommission, type Setup } from "./pricing";
-import type { assignLeadSchema, bidDecisionSchema, commissionPaymentSchema, deleteRecordSchema, kitchenRateSchema, leadSchema, leadStatusSchema, rfqSchema, reviewVendorSchema, bidSchema, sendBidSchema, tokenSchema, vendorSchema } from "./mongo-data.functions";
+import { estimate, listedRateFor, orderCommission, type BudgetCriteria, type EstimateRateCard, type Setup } from "./pricing";
+import { estimateRateCardSchema } from "./mongo-data.functions";
+import type { assignLeadSchema, bidDecisionSchema, commissionPaymentSchema, deleteRateCardSchema, deleteRecordSchema, kitchenRateSchema, leadSchema, leadStatusSchema, rateCardRequestSchema, rfqSchema, reviewVendorSchema, bidSchema, sendBidSchema, tokenSchema, vendorSchema } from "./mongo-data.functions";
 
 type TokenInput = z.infer<typeof tokenSchema>;
 type LeadInput = z.infer<typeof leadSchema>;
@@ -44,10 +45,15 @@ export async function getPublicStats() {
 
 export async function createLead(data: LeadInput) {
   const user = await verifySessionToken(data.token);
+  if (!user) throw new Error("Unauthorized");
   const db = await getMongoDb();
   const { token, ...lead } = data;
+  const budget = await getBudgetEstimate({ city: data.city, eventDate: data.event_date, guests: data.guests, eventType: data.event_type, diet: data.diet, format: data.meal_format, setup: data.setup });
   const result = await db.collection("leads").insertOne({
     ...lead,
+    price_min: budget.min,
+    price_max: budget.max,
+    price_estimate_source: budget.source,
     status: "new",
     assigned_vendor_id: null,
     invited_vendor_ids: [],
@@ -56,10 +62,61 @@ export async function createLead(data: LeadInput) {
     commission_amount: null,
     kitchen_cost: null,
     settlement_status: "pending",
-    user_id: user?.id ?? null,
+    user_id: user.id,
     created_at: new Date(),
   });
-  return { success: true, id: result.insertedId.toHexString() } as const;
+  return { success: true, id: result.insertedId.toHexString(), estimate: budget } as const;
+}
+
+export async function getBudgetEstimate(criteria: BudgetCriteria) {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  if (criteria.eventDate < today) throw new Error("Event date cannot be in the past");
+  const db = await getMongoDb();
+  const city = criteria.city.trim().split(/\s+/).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+");
+  const vendors = await db.collection("vendors").find({
+    city: { $regex: `^\\s*${city}\\s*$`, $options: "i" },
+    capacity: { $gte: criteria.guests }, status: "approved", fssai_verification_status: "verified", deleted_at: null,
+  }).project({ estimate_rate_cards: 1 }).toArray();
+  const cards = vendors.map((vendor) => {
+    if (!Array.isArray(vendor["estimate_rate_cards"])) return [];
+    return vendor["estimate_rate_cards"].flatMap((card: unknown): EstimateRateCard[] => {
+      if (!card || typeof card !== "object") return [];
+      const record = card as Record<string, unknown>;
+      const parsed = estimateRateCardSchema.safeParse(record);
+      if (!parsed.success || typeof record["id"] !== "string" || !(record["updatedAt"] instanceof Date) || Number.isNaN(record["updatedAt"].getTime())) {
+        console.warn("Ignoring invalid estimate rate card");
+        return [];
+      }
+      return [{ ...parsed.data, id: record["id"], updatedAt: record["updatedAt"] }];
+    });
+  });
+  return estimate(criteria, cards);
+}
+
+export async function saveEstimateRateCard(data: z.infer<typeof rateCardRequestSchema>) {
+  const user = await verifySessionToken(data.token);
+  if (!user) throw new Error("Unauthorized");
+  const db = await getMongoDb();
+  const vendors = db.collection<{ owner_email: string; status: string; deleted_at?: Date | null; estimate_rate_cards?: EstimateRateCard[] }>("vendors");
+  const filter = { _id: new ObjectId(data.vendorId), owner_email: user.email.toLowerCase(), status: "approved", deleted_at: null };
+  const card = { ...data.card, id: data.cardId ?? new ObjectId().toHexString(), updatedAt: new Date() };
+  const result = data.cardId
+    ? await vendors.updateOne({ ...filter, "estimate_rate_cards.id": data.cardId }, { $set: { "estimate_rate_cards.$": card } })
+    : await vendors.updateOne({ ...filter, $expr: { $lt: [{ $size: { $ifNull: ["$estimate_rate_cards", []] } }, 20] } }, { $push: { estimate_rate_cards: card } });
+  if (!result.matchedCount) throw new Error("Caterer or rate card not found, or rate card limit reached");
+  return { success: true } as const;
+}
+
+export async function deleteEstimateRateCard(data: z.infer<typeof deleteRateCardSchema>) {
+  const user = await verifySessionToken(data.token);
+  if (!user) throw new Error("Unauthorized");
+  const db = await getMongoDb();
+  const result = await db.collection<{ owner_email: string; status: string; deleted_at?: Date | null; estimate_rate_cards?: EstimateRateCard[] }>("vendors").updateOne(
+    { _id: new ObjectId(data.vendorId), owner_email: user.email.toLowerCase(), status: "approved", deleted_at: null, "estimate_rate_cards.id": data.cardId },
+    { $pull: { estimate_rate_cards: { id: data.cardId } } },
+  );
+  if (!result.matchedCount) throw new Error("Caterer or rate card not found");
+  return { success: true } as const;
 }
 
 export async function getMyLeads(data: TokenInput) {

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { EstimateRateCards } from "@/components/EstimateRateCards";
 import { useSessionUser } from "@/hooks/use-session";
 import { inr, kitchenCost, listedRateFor, SETUP_LABEL } from "@/lib/pricing";
 import { getMyKitchens, getMyKitchenLeads, saveKitchenRate, submitKitchenBid } from "@/lib/mongo-data.functions";
@@ -166,6 +167,7 @@ function KitchenDashboard() {
                       );
                     })}
                     {!isApproved && <p className="mt-2 text-xs text-muted-foreground">Rate editing opens after caterer approval.</p>}
+                    <EstimateRateCards vendorId={kitchen.id} cards={kitchen.estimate_rate_cards ?? []} approved={isApproved} onSaved={() => queryClient.invalidateQueries({ queryKey: ["my-kitchens", ownerEmail] })} />
                   </article>
                 );
               })}

@@ -1,5 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { DIETS, EVENT_TYPES, FORMATS, SETUPS } from "./pricing";
+import type { BudgetEstimate } from "./pricing";
 
 // Handler bodies live in ./mongo-data.server and are loaded lazily so the database driver never reaches the client bundle.
 export const tokenSchema = z.object({ token: z.string().nullable().optional() });
@@ -11,10 +13,37 @@ export const leadMenuSchema = z.object({
   items: z.array(z.object({ course: z.string().max(60), name: z.string().min(1).max(160), description: z.string().max(500) })).min(1).max(12),
 });
 export type LeadMenu = z.infer<typeof leadMenuSchema>;
+const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}, "Enter a valid date");
+export const budgetCriteriaSchema = z.object({
+  city: z.string().trim().min(1).max(60), eventDate: dateSchema,
+  guests: z.number().int().min(20).max(5000), eventType: z.enum(EVENT_TYPES),
+  diet: z.enum(DIETS), format: z.enum(FORMATS), setup: z.enum(SETUPS),
+});
+export const estimateRateCardSchema = z.object({
+  eventType: z.enum(EVENT_TYPES), diet: z.enum(DIETS), format: z.enum(FORMATS), setup: z.enum(SETUPS),
+  minGuests: z.number().int().min(20).max(20000), maxGuests: z.number().int().min(20).max(20000),
+  pricePerPlate: z.number().int().min(50).max(50000), deliveryCharge: z.number().int().min(0).max(1000000),
+  taxIncluded: z.boolean(), taxPercent: z.number().min(0).max(100).multipleOf(0.01),
+  menuDescription: z.string().trim().min(5).max(500), validFrom: dateSchema, validUntil: dateSchema,
+}).refine((card) => card.maxGuests >= card.minGuests, { message: "Maximum guests must not be less than minimum guests", path: ["maxGuests"] })
+  .refine((card) => card.validUntil >= card.validFrom, { message: "End date must not precede start date", path: ["validUntil"] })
+  .refine((card) => !card.taxIncluded || card.taxPercent === 0, { message: "Use 0% when tax is included", path: ["taxPercent"] });
+export type EstimateRateCardInput = z.infer<typeof estimateRateCardSchema>;
+export const getBudgetEstimate = createServerFn({ method: "POST" }).validator((input) => budgetCriteriaSchema.parse(input))
+  .handler(async ({ data }) => (await import("./mongo-data.server")).getBudgetEstimate(data));
+export const rateCardRequestSchema = z.object({ token: z.string().nullable().optional(), vendorId: z.string().regex(/^[a-f\d]{24}$/i), cardId: z.string().regex(/^[a-f\d]{24}$/i).optional(), card: estimateRateCardSchema });
+export const saveEstimateRateCard = createServerFn({ method: "POST" }).validator((input) => rateCardRequestSchema.parse(input))
+  .handler(async ({ data }) => (await import("./mongo-data.server")).saveEstimateRateCard(data));
+export const deleteRateCardSchema = z.object({ token: z.string().nullable().optional(), vendorId: z.string().regex(/^[a-f\d]{24}$/i), cardId: z.string().regex(/^[a-f\d]{24}$/i) });
+export const deleteEstimateRateCard = createServerFn({ method: "POST" }).validator((input) => deleteRateCardSchema.parse(input))
+  .handler(async ({ data }) => (await import("./mongo-data.server")).deleteEstimateRateCard(data));
 export const leadSchema = z.object({
   token: z.string().nullable().optional(), contact_name: z.string().min(1).max(80), business_name: z.string().max(100).nullable(), phone: z.string().min(10).max(20),
-  event_date: z.string(), location: z.string().min(1).max(160), guests: z.number().int().min(20).max(5000),
-  event_type: z.string(), diet: z.string(), meal_format: z.string(), setup: z.enum(["food", "all_setup"]).default("food"), price_min: z.number(), price_max: z.number(), whatsapp_optin: z.boolean(),
+  event_date: dateSchema, city: z.string().trim().min(1).max(60), location: z.string().min(1).max(160), guests: z.number().int().min(20).max(5000),
+  event_type: z.enum(EVENT_TYPES), diet: z.enum(DIETS), meal_format: z.enum(FORMATS), setup: z.enum(SETUPS).default("food"), whatsapp_optin: z.boolean(),
   menu: leadMenuSchema.nullable().optional(),
 });
 export const vendorSchema = z.object({
@@ -96,8 +125,9 @@ export interface SerializedLead {
   meal_format: string;
   setup?: "food" | "all_setup";
   menu?: LeadMenu | null;
-  price_min: number;
-  price_max: number;
+  price_min: number | null;
+  price_max: number | null;
+  price_estimate_source?: BudgetEstimate["source"];
   whatsapp_optin: boolean;
   status: "new" | "broadcasted" | "assigned" | "deposit" | "completed";
   assigned_vendor_id: string | null;

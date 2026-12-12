@@ -11,15 +11,15 @@ CORE FEATURES & PAGES:
 1. HERO SECTION & DYNAMIC CATERING CALCULATOR:
 - A headline: "Premium Bulk Catering for Corporate Offices & Private Events".
 - An interactive dynamic price estimation wizard:
-  * Inputs: Number of Guests (Slider from 20 to 500 Pax), Event Type (Corporate Lunch, House Party, Wedding Buffet), Dietary Preference (Pure Veg, Non-Veg Mix), Meal Format (Thali Box, Full Buffet).
-  * Output: Real-time calculated price range (e.g., "Estimated Budget: ₹350 - ₹450 / plate. Total: ₹35,000").
+  * Inputs: city, event date, guests (20–5,000), event type, diet, meal format and setup.
+  * Output: a range from comparable recent caterer rate cards, the lowest matching rate when fewer are available, or a general estimate when none match.
   * Action: "Get Instant Custom Proposal" CTA button that opens a lead modal.
 
 2. LEAD CAPTURE & WHATSAPP INTEGRATION:
 - Lead Modal fields: Contact Name, Business Name (Optional), Phone Number (WhatsApp), Event Date, Delivery Location.
 - Include a checkbox: "Send quotation via WhatsApp immediately".
-- Form submission should save the lead to MongoDB (`leads` collection) and generate a downloadable PDF proposal layout. If the customer applied an AI menu, the menu (headline, format, course-by-course dishes) is attached to the lead, shown in the PDF, the caterer dashboard, the admin lead list, and the RFQ WhatsApp message. The menu stays attached if guests or event type change, and the customer can remove it in the modal.
-- The AI menu planner returns three options in the chosen format (Thali Box or Full Buffet). The customer can edit, add, or delete dishes before applying. The event description is analysed only when `OPENAI_API_KEY` is set on the server; otherwise standard menus are shown with a notice.
+- Proposal submission requires a signed-in, email-verified account. It saves the lead to MongoDB (`leads` collection) and generates a downloadable PDF proposal layout. If the customer applied an AI menu, the menu (headline, format, course-by-course dishes) is attached to the lead, shown in the PDF, the caterer dashboard, the admin lead list, and the RFQ WhatsApp message. The menu stays attached if guests or event type change, and the customer can remove it in the modal.
+- The AI menu planner requires a signed-in, email-verified account and returns three options in the chosen format (Thali Box or Full Buffet). The customer can edit, add, or delete dishes before applying. The event description is analysed only when `OPENAI_API_KEY` is set on the server; otherwise standard menus are shown with a notice.
 
 3. VENDOR / CATERER PARTNER BOARD (ADMIN VIEW):
 - Create a protected `/admin` route for the platform owner (Me).
@@ -65,9 +65,17 @@ If sending fails, the sign-up or resend form shows an error and the server logs 
 
 Admins can invite approved, FSSAI-verified caterers with a matching setup rate. Caterers whose city appears in the delivery location are listed first; other cities can be expanded. Invitations and caterer responses remain on the lead for the admin, including declines; a declined RFQ disappears from that caterer's dashboard.
 
-Every selected bid requires the customer's approval in My Requests. Customers must sign in before submitting a request; guest requests cannot be approved and must be submitted again while signed in. Once the customer approves, the admin verifies receipt of a commission equal to 10% of the accepted caterer bid total and records its payment reference. This is a manual verification, not a payment integration. Only then does the assigned caterer receive the customer's name and phone number. Older assignments without explicit customer approval remain locked.
+Every selected bid requires the customer's approval in My Requests. Customers must sign in before submitting a request; older guest requests cannot be approved and must be submitted again while signed in. Once the customer approves, the admin verifies receipt of a commission equal to 10% of the accepted caterer bid total and records its payment reference. This is a manual verification, not a payment integration. Only then does the assigned caterer receive the customer's name and phone number. Older assignments without explicit customer approval remain locked.
 
 Admins can remove leads and partner requests from the dashboard. Removal is a soft delete: the records and deletion metadata remain in MongoDB, but removed records no longer appear in the application.
+
+### Customer budget estimates
+
+Approved caterer owners can add up to 20 customer-price estimate rate cards in the caterer dashboard. The owner must sign in with their verified linked email; pending, rejected and deleted caterers cannot edit cards. Each card covers one event type, diet, format and setup, with guest-count limits, event-date validity, a menu and service description, per-plate customer price, fixed city delivery charge and tax treatment. The stated 10% booking commission is deducted from the customer price, not added to it. These cards are separate from existing legacy bid rates; existing rates are not assumed to describe a comparable menu and do not automatically become rate cards.
+
+The calculator considers approved, FSSAI-verified, non-deleted caterer profiles in the specified city, each with sufficient capacity and an applicable card updated within the last **30 days**. City matching is case-insensitive and exact apart from whitespace. A card's event-date range and guest limits must include the event. Saving a card refreshes its timestamp. The calculation uses the lowest eligible customer total per caterer. With **10 or more distinct** matching caterers it shows the 25th–75th percentile range; with one to nine it shows the lowest matching price. Tax and delivery are included as stated by the caterer; if tax is extra, the stated percentage applies to the combined plate and delivery subtotal. No automatic market-data feed is used.
+
+When no rate cards match, including before city and date are entered, the calculator uses the earlier fixed event, diet, format, guest-count and setup assumptions. This is explicitly labeled as a general estimate, not a caterer or market rate; tax and delivery may be extra. A rate-loading failure is also shown to the customer. Rate-card menus can differ, date-specific availability is not checked, and custom menus, venue-specific delivery and other extras can change the final price. All prices are estimates, not binding quotes. The server recalculates the estimate and records its source when a lead is submitted; the PDF and WhatsApp summary identify the source. Historical lead estimates remain as saved at submission.
 
 ### RFQ schema (Step 1)
 

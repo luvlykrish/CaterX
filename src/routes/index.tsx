@@ -1,15 +1,19 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, BadgeCheck, CalendarCheck, ChefHat, Clock, Quote as QuoteIcon, ShieldCheck, Sparkles, Truck, Users } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
 import { LeadModal } from "@/components/LeadModal";
 import { MenuAdvisor } from "@/components/MenuAdvisor";
-import { ALL_SETUP_ADDON_PER_PLATE, DIETS, EVENT_TYPES, FORMATS, SETUP_LABEL, estimate, inr, type Quote } from "@/lib/pricing";
+import { DIETS, EVENT_TYPES, FORMATS, SETUP_LABEL, estimate, estimateDisclosure, inr, type Quote } from "@/lib/pricing";
+import { budgetCriteriaSchema, getBudgetEstimate } from "@/lib/mongo-data.functions";
 import { usePublicStats, publicStatsQuery } from "@/lib/use-public-stats";
+import { useSessionUser } from "@/hooks/use-session";
 import type { LeadMenu } from "@/lib/mongo-data.functions";
 import { cn } from "@/lib/utils";
 import hero from "@/assets/hero.jpg";
@@ -53,10 +57,30 @@ function Seg<T extends string>({ options, value, onChange }: { options: readonly
 
 function Index() {
   const [q, setQ] = useState<Quote>({ guests: 100, eventType: "Corporate Lunch", diet: "Pure Veg", format: "Full Buffet", setup: "food" });
-  const est = useMemo(() => estimate(q), [q]);
+  const [city, setCity] = useState("");
+  const [eventDate, setEventDate] = useState("");
+  const criteria = { ...q, city: city.trim(), eventDate };
+  const criteriaKey = JSON.stringify(criteria);
+  const [debouncedCriteriaKey, setDebouncedCriteriaKey] = useState(criteriaKey);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedCriteriaKey(criteriaKey), 400);
+    return () => clearTimeout(timer);
+  }, [criteriaKey]);
+  const parsedCriteria = budgetCriteriaSchema.safeParse(criteria);
+  const estimateQuery = useQuery({
+    queryKey: ["budget-estimate", debouncedCriteriaKey],
+    enabled: parsedCriteria.success && criteriaKey === debouncedCriteriaKey,
+    queryFn: () => getBudgetEstimate({ data: budgetCriteriaSchema.parse(JSON.parse(debouncedCriteriaKey)) }),
+    staleTime: 30_000,
+  });
+  const estimateLoading = parsedCriteria.success && (criteriaKey !== debouncedCriteriaKey || estimateQuery.isFetching);
+  const est = parsedCriteria.success && criteriaKey === debouncedCriteriaKey && !estimateQuery.isError && !estimateLoading
+    ? estimateQuery.data ?? estimate(criteria, [])
+    : estimate(criteria, []);
   const [open, setOpen] = useState(false);
   const [attachedMenu, setAttachedMenu] = useState<LeadMenu | null>(null);
   const { data: stats } = usePublicStats();
+  const { user, ready: sessionReady, sessionError } = useSessionUser();
 
   return (
     <main>
@@ -100,6 +124,10 @@ function Index() {
             className="rounded-3xl border border-hero-foreground/20 bg-card/95 p-6 text-card-foreground shadow-elegant backdrop-blur-xl sm:p-8">
             <h2 className="text-2xl font-bold">Instant price estimate</h2>
             <div className="mt-6 space-y-6">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-1.5"><Label htmlFor="estimate-city">City</Label><Input id="estimate-city" maxLength={60} placeholder="e.g. Noida" value={city} onChange={(event) => setCity(event.target.value)} /></div>
+                <div className="grid gap-1.5"><Label htmlFor="estimate-date">Event date</Label><Input id="estimate-date" type="date" min={new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date())} value={eventDate} onChange={(event) => setEventDate(event.target.value)} /></div>
+              </div>
               <div>
                 <div className="mb-3 flex items-center justify-between text-sm font-medium">
                   <span className="flex items-center gap-2"><Users className="h-4 w-4 text-primary" /> Number of guests</span>
@@ -116,17 +144,21 @@ function Index() {
                   <Label htmlFor="all-setup" className="cursor-pointer">{SETUP_LABEL.all_setup}</Label>
                   <p className="text-xs text-muted-foreground">
                     {q.setup === "all_setup"
-                      ? `Per-plate price includes counters and a service boy (+${inr(ALL_SETUP_ADDON_PER_PLATE)}/plate).`
-                      : `Per-plate price is for food only. Tick to include counters and a service boy (+${inr(ALL_SETUP_ADDON_PER_PLATE)}/plate).`}
+                      ? "Compare rates that include counters and a service boy."
+                      : "Compare food-only rates. Tick to include counters and a service boy."}
                   </p>
                 </div>
               </div>
               <div className="rounded-xl bg-secondary p-4">
                 <p className="text-xs font-semibold uppercase tracking-wide text-secondary-foreground">Estimated budget</p>
                 <AnimatePresence mode="wait">
-                  <motion.div key={`${est.min}-${est.total}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }}>
-                    <p className="mt-1 font-display text-2xl font-bold">{inr(est.min)} – {inr(est.max)} <span className="text-base font-normal text-muted-foreground">/ plate</span></p>
-                    <p className="text-sm text-muted-foreground">Total: <span className="font-semibold text-foreground">~{inr(est.total)}</span></p>
+                  <motion.div key={`${est.source}-${est.min}-${est.max}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }}>
+                    <p className="mt-1 font-display text-2xl font-bold">{est.source === "lowest_rate" ? "From " : ""}{inr(est.min)}{est.min !== est.max ? ` – ${inr(est.max)}` : ""} <span className="text-base font-normal text-muted-foreground">/ plate</span></p>
+                    <p className="text-sm text-muted-foreground">Estimated total{est.source === "lowest_rate" ? " from" : ""}: <span className="font-semibold text-foreground">{inr(est.totalMin)}{est.totalMin !== est.totalMax ? ` – ${inr(est.totalMax)}` : ""}</span></p>
+                    <p className="mt-1 text-xs text-muted-foreground">{estimateDisclosure(est.source)}</p>
+                    {!parsedCriteria.success && <p className="mt-1 text-xs text-muted-foreground">Enter a city and event date to check caterer rates.</p>}
+                    {estimateLoading && <p className="mt-1 text-xs text-muted-foreground">Checking caterer rates…</p>}
+                    {parsedCriteria.success && estimateQuery.isError && <p className="mt-1 text-xs text-destructive">Could not load caterer rates. Showing the general estimate; please try again.</p>}
                   </motion.div>
                 </AnimatePresence>
               </div>
@@ -157,7 +189,7 @@ function Index() {
         </div>
       </section>
 
-      <MenuAdvisor onApplyRecommendation={(selection, menu) => {
+      <MenuAdvisor key={user?.id ?? "guest"} signedIn={Boolean(user)} sessionReady={sessionReady} sessionError={sessionError} onApplyRecommendation={(selection, menu) => {
         setQ((current) => ({ ...current, ...selection }));
         setAttachedMenu(menu);
         document.getElementById("calculator")?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -235,7 +267,7 @@ function Index() {
         </motion.div>
       </section>
 
-      <LeadModal open={open} onOpenChange={setOpen} quote={q} est={est} menu={attachedMenu} onRemoveMenu={() => setAttachedMenu(null)} />
+      <LeadModal open={open} onOpenChange={setOpen} signedIn={Boolean(user)} sessionReady={sessionReady} sessionError={sessionError} quote={q} est={est} city={city} onCityChange={setCity} eventDate={eventDate} onEventDateChange={setEventDate} menu={attachedMenu} onRemoveMenu={() => setAttachedMenu(null)} />
     </main>
   );
 }

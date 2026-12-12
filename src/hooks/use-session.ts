@@ -17,29 +17,36 @@ export function clearSessionToken() {
 export function useSessionUser() {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [ready, setReady] = useState(false);
+  const [sessionError, setSessionError] = useState(false);
   useEffect(() => {
-    const token = localStorage.getItem(SESSION_TOKEN_KEY);
-    getSession({ data: { token } })
-      .then((data) => setUser(data))
-      .finally(() => setReady(true));
-  }, []);
-  useEffect(() => {
+    let active = true;
+    let requestId = 0;
     const refresh = () => {
+      const currentRequest = ++requestId;
       setReady(false);
+      setSessionError(false);
       const token = localStorage.getItem(SESSION_TOKEN_KEY);
       getSession({ data: { token } })
-        .then((data) => setUser(data))
-        .finally(() => setReady(true));
+        .then((data) => { if (active && currentRequest === requestId) setUser(data); })
+        .catch((error: unknown) => {
+          if (active && currentRequest === requestId) {
+            console.error("Could not verify session", error);
+            setUser(null);
+            setSessionError(true);
+          }
+        })
+        .finally(() => { if (active && currentRequest === requestId) setReady(true); });
     };
     refresh();
     window.addEventListener(SESSION_CHANGED_EVENT, refresh);
     window.addEventListener("storage", refresh);
     return () => {
+      active = false;
       window.removeEventListener(SESSION_CHANGED_EVENT, refresh);
       window.removeEventListener("storage", refresh);
     };
   }, []);
-  return { user, ready };
+  return { user, ready, sessionError };
 }
 
 export function useIsAdmin(userId: string | undefined) {

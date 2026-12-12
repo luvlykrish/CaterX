@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { Link } from "@tanstack/react-router";
 import { ArrowRight, Check, ChefHat, LoaderCircle, Plus, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,6 +24,9 @@ type PlanState = { source: "ai" | "standard"; options: MenuRecommendation[] };
 
 type MenuAdvisorProps = {
   onApplyRecommendation: (selection: Quote, menu: LeadMenu) => void;
+  signedIn: boolean;
+  sessionReady: boolean;
+  sessionError: boolean;
 };
 
 function isEventType(value: string): value is EventType {
@@ -41,7 +45,7 @@ function toDraftItems(option: MenuRecommendation): MenuItemDraft[] {
   return option.menu.map((item) => ({ course: item.course, name: item.name, description: item.description }));
 }
 
-export function MenuAdvisor({ onApplyRecommendation }: MenuAdvisorProps) {
+export function MenuAdvisor({ onApplyRecommendation, signedIn, sessionReady, sessionError }: MenuAdvisorProps) {
   const requestRecommendation = useServerFn(recommendMenu);
   const [eventType, setEventType] = useState<EventType>("Corporate Lunch");
   const [guestCount, setGuestCount] = useState("100");
@@ -58,7 +62,7 @@ export function MenuAdvisor({ onApplyRecommendation }: MenuAdvisorProps) {
 
   const guests = Number(guestCount);
   const budget = budgetPerPerson.trim() === "" ? null : Number(budgetPerPerson);
-  const canSubmit = description.trim().length >= 20
+  const canSubmit = signedIn && sessionReady && !sessionError && description.trim().length >= 20
     && Number.isInteger(guests)
     && guests >= 20
     && guests <= 5000
@@ -96,6 +100,11 @@ export function MenuAdvisor({ onApplyRecommendation }: MenuAdvisorProps) {
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canSubmit || isGenerating) return;
+    const token = localStorage.getItem("caterx_session_token");
+    if (!token) {
+      setErrorMessage("Please sign in with a verified CaterX account to use the menu planner.");
+      return;
+    }
 
     setIsGenerating(true);
     setErrorMessage(null);
@@ -103,6 +112,7 @@ export function MenuAdvisor({ onApplyRecommendation }: MenuAdvisorProps) {
     try {
       const result = await requestRecommendation({
         data: {
+          token,
           eventType,
           guests,
           diet,
@@ -121,8 +131,9 @@ export function MenuAdvisor({ onApplyRecommendation }: MenuAdvisorProps) {
       } else if (!result.success) {
         setErrorMessage(result.error);
       }
-    } catch {
-      setErrorMessage("The menu planner could not finish this request. Your details are still here; please try again later.");
+    } catch (error) {
+      console.error("Could not generate menu", error);
+      setErrorMessage("The menu planner could not finish this request. Please check your sign-in and try again.");
     } finally {
       setIsGenerating(false);
     }
@@ -231,10 +242,22 @@ export function MenuAdvisor({ onApplyRecommendation }: MenuAdvisorProps) {
             </div>
 
             {errorMessage && <p role="alert" className="text-sm text-destructive">{errorMessage}</p>}
+            {errorMessage && signedIn && <Link className="text-sm text-primary underline" to="/auth" search={{ returnTo: "menu" }}>Sign in again if your session has expired</Link>}
 
-            <Button type="submit" size="lg" disabled={!canSubmit || isGenerating} className="w-full bg-gradient-brand shadow-elegant hover:opacity-90">
-              {isGenerating ? <><LoaderCircle className="animate-spin" /> Creating your menu</> : <><Sparkles /> Create my menu</>}
-            </Button>
+            {!sessionReady ? (
+              <p className="text-sm text-muted-foreground">Checking your sign-in...</p>
+            ) : sessionError ? (
+              <p role="alert" className="text-sm text-destructive">Could not check your sign-in. Please reload the page and try again.</p>
+            ) : !signedIn ? (
+              <div className="grid gap-2">
+                <p className="text-sm text-muted-foreground">Sign in or create an account and verify your email to use the menu planner.</p>
+                <Button asChild size="lg"><Link to="/auth" search={{ returnTo: "menu" }}>Sign in or create account</Link></Button>
+              </div>
+            ) : (
+              <Button type="submit" size="lg" disabled={!canSubmit || isGenerating} className="w-full bg-gradient-brand shadow-elegant hover:opacity-90">
+                {isGenerating ? <><LoaderCircle className="animate-spin" /> Creating your menu</> : <><Sparkles /> Create my menu</>}
+              </Button>
+            )}
           </form>
 
           <div aria-live="polite" aria-busy={isGenerating} className="border-t bg-background/60 p-5 sm:p-8 lg:border-l lg:border-t-0">

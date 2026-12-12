@@ -24,6 +24,7 @@ const menuPlanSchema = z.object({
 }).strict();
 
 const menuAdvisorInputSchema = z.object({
+  token: z.string().nullable().optional(),
   eventType: z.enum(EVENT_TYPES),
   guests: z.number().int().min(20).max(5000),
   diet: z.enum(DIETS),
@@ -142,6 +143,8 @@ function standardOptions(data: z.infer<typeof menuAdvisorInputSchema>): MenuReco
 export const recommendMenu = createServerFn({ method: "POST" })
   .validator((input) => menuAdvisorInputSchema.parse(input))
   .handler(async ({ data }): Promise<MenuPlanResult> => {
+    const user = await (await import("./auth.server")).verifySessionToken(data.token);
+    if (!user) throw new Error("Unauthorized");
     const standard = (): MenuPlanResult => ({ success: true, source: "standard", options: standardOptions(data) });
     const apiKey = process.env["OPENAI_API_KEY"]?.trim();
     if (!apiKey) {

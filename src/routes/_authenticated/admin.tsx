@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
-import { inr, kitchenCost, listedRateFor, SETUP_LABEL } from "@/lib/pricing";
+import { estimateDisclosure, inr, kitchenCost, listedRateFor, SETUP_LABEL } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 import { useSessionUser } from "@/hooks/use-session";
 import { getAdminData, deleteRecord, recordCommissionPayment, sendBidToCustomer, sendLeadRfq, reviewVendor as reviewMongoVendor, type SerializedVendor, type SerializedLead } from "@/lib/mongo-data.functions";
@@ -186,14 +186,14 @@ function Admin() {
   );
 
   const list = (leads.data ?? []).filter((l) => tab === "all" || l.status === tab);
-  const pipeline = (leads.data ?? []).reduce((s, l) => s + Math.round(((l.price_min + l.price_max) / 2) * l.guests), 0);
+  const pipeline = (leads.data ?? []).reduce((s, l) => s + (l.price_min != null && l.price_max != null ? Math.round(((l.price_min + l.price_max) / 2) * l.guests) : 0), 0);
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-10">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold sm:text-4xl">Partner Board</h1>
-          <p className="text-muted-foreground">{leads.data?.length ?? 0} leads · pipeline {inr(pipeline)}</p>
+          <p className="text-muted-foreground">{leads.data?.length ?? 0} leads · estimated pipeline {inr(pipeline)} (excludes leads needing quotes)</p>
         </div>
         <Tabs value={view} onValueChange={(v) => setView(v as "leads" | "vendors" | "commissions")}>
           <TabsList><TabsTrigger value="leads">Leads</TabsTrigger><TabsTrigger value="vendors">Caterers{(vendors.data ?? []).some((v) => v.status === "pending") && <span className="ml-1.5 rounded-full bg-amber px-1.5 text-[10px] text-amber-foreground">{(vendors.data ?? []).filter((v) => v.status === "pending").length}</span>}</TabsTrigger><TabsTrigger value="commissions">Commissions</TabsTrigger></TabsList>
@@ -252,7 +252,8 @@ function Admin() {
                         </div>
                       )}
                       <div className="mt-1 grid gap-1">
-                        <span>Retail estimate <b>{inr(l.price_min)}–{inr(l.price_max)}</b>/plate</span>
+                        <span>Retail estimate <b>{l.price_min != null && l.price_max != null ? `${l.price_estimate_source === "lowest_rate" ? "From " : ""}${inr(l.price_min)}${l.price_min !== l.price_max ? `–${inr(l.price_max)}` : ""}/plate` : "Quote needed"}</b></span>
+                        {l.price_estimate_source && <span className="text-xs text-muted-foreground">{estimateDisclosure(l.price_estimate_source)}</span>}
                         <span className="text-primary">Caterer cost {l.selected_bid_per_plate
                           ? <b>{inr(l.selected_bid_per_plate)} / plate · {inr(l.kitchen_cost)} total</b>
                           : assignedVendor
