@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { useSessionUser } from "@/hooks/use-session";
 import { getAdminData, deleteRecord, recordCommissionPayment, sendBidToCustomer, sendLeadRfq, reviewVendor as reviewMongoVendor, type SerializedVendor, type SerializedLead } from "@/lib/mongo-data.functions";
 import { CommissionLedger } from "@/components/CommissionLedger";
+import { ReviewModeration } from "@/components/ReviewModeration";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({
@@ -48,7 +49,7 @@ const matchesCity = (location: string, city: string) => {
 function Admin() {
   const qc = useQueryClient();
   const [tab, setTab] = useState("all");
-  const [view, setView] = useState<"leads" | "vendors" | "commissions">("leads");
+  const [view, setView] = useState<"leads" | "vendors" | "commissions" | "reviews">("leads");
 
   const { user, ready } = useSessionUser();
   const role = useQuery({
@@ -195,13 +196,14 @@ function Admin() {
           <h1 className="text-3xl font-semibold sm:text-4xl">Partner Board</h1>
           <p className="text-muted-foreground">{leads.data?.length ?? 0} leads · estimated pipeline {inr(pipeline)} (excludes leads needing quotes)</p>
         </div>
-        <Tabs value={view} onValueChange={(v) => setView(v as "leads" | "vendors" | "commissions")}>
-          <TabsList><TabsTrigger value="leads">Leads</TabsTrigger><TabsTrigger value="vendors">Caterers{(vendors.data ?? []).some((v) => v.status === "pending") && <span className="ml-1.5 rounded-full bg-amber px-1.5 text-[10px] text-amber-foreground">{(vendors.data ?? []).filter((v) => v.status === "pending").length}</span>}</TabsTrigger><TabsTrigger value="commissions">Commissions</TabsTrigger></TabsList>
+        <Tabs value={view} onValueChange={(v) => setView(v as "leads" | "vendors" | "commissions" | "reviews")}>
+          <TabsList><TabsTrigger value="leads">Leads</TabsTrigger><TabsTrigger value="vendors">Caterers{(vendors.data ?? []).some((v) => v.status === "pending") && <span className="ml-1.5 rounded-full bg-amber px-1.5 text-[10px] text-amber-foreground">{(vendors.data ?? []).filter((v) => v.status === "pending").length}</span>}</TabsTrigger><TabsTrigger value="commissions">Commissions</TabsTrigger><TabsTrigger value="reviews">Reviews</TabsTrigger></TabsList>
         </Tabs>
       </div>
 
       {view === "commissions" && <CommissionLedger />}
-      {view !== "commissions" && <AnimatePresence mode="wait">
+      {view === "reviews" && <ReviewModeration />}
+      {(view === "leads" || view === "vendors") && <AnimatePresence mode="wait">
         {view === "leads" ? (
           <motion.div key="leads" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}>
             <div className="mt-6 flex gap-2 overflow-x-auto pb-2">

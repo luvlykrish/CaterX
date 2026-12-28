@@ -28,7 +28,7 @@ async function requireAdmin(token: string | null | undefined) {
   return user;
 }
 
-/** Public counts and approved kitchen cities, derived live from approved vendor and accepted lead records. */
+/** Public counts include the baseline plus approved vendors and accepted leads. */
 export async function getPublicStats() {
   const db = await getMongoDb();
   const [approved, eventCount] = await Promise.all([
@@ -40,7 +40,7 @@ export async function getPublicStats() {
     const city = String(vendor["city"] ?? "").replace(/\s+/g, " ").trim();
     if (city && !cities.has(city.toLowerCase())) cities.set(city.toLowerCase(), city);
   }
-  return { kitchenCount: approved.length, eventCount, cities: [...cities.values()].sort((a, b) => a.localeCompare(b)) };
+  return { kitchenCount: 10 + approved.length, eventCount: 25 + eventCount, cities: [...cities.values()].sort((a, b) => a.localeCompare(b)) };
 }
 
 export async function createLead(data: LeadInput) {

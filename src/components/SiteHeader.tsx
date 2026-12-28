@@ -1,6 +1,6 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChefHat, ClipboardList, Home, LayoutDashboard, LogIn, LogOut, Menu, Store, User as UserIcon, X } from "lucide-react";
+import { ChefHat, ClipboardList, Home, LayoutDashboard, LogIn, LogOut, Menu, MessageSquare, Store, User as UserIcon, X } from "lucide-react";
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { signOut as mongoSignOut } from "@/lib/auth.functions";
@@ -29,6 +29,7 @@ export function SiteHeader() {
   const links = [
     { to: "/", label: "Home", icon: Home, show: true },
     { to: "/partners", label: "For Caterers", icon: Store, show: true },
+    { to: "/reviews", label: "Reviews", icon: MessageSquare, show: true },
     { to: "/account", label: "My Requests", icon: ClipboardList, show: !!user },
     { to: "/kitchen", label: "Caterer dashboard", icon: ChefHat, show: !!user },
     { to: "/admin", label: "Admin", icon: LayoutDashboard, show: isAdmin },

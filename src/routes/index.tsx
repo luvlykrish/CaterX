@@ -93,7 +93,7 @@ function Index() {
         <div className="relative mx-auto grid max-w-6xl gap-10 px-4 py-16 lg:grid-cols-[1.05fr_1fr] lg:py-24">
           <motion.div initial={{ opacity: 0, x: -30 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.7 }} className="flex flex-col justify-center">
             <span className="inline-flex w-fit items-center gap-2 rounded-full bg-primary/25 px-3 py-1 text-xs font-semibold backdrop-blur">
-              <Sparkles className="h-3.5 w-3.5" />{stats && stats.eventCount > 0 ? `${stats.eventCount}+ events served across ${stats.cities.length} ${stats.cities.length === 1 ? "city" : "cities"}` : "Events served across our cities"}
+              <Sparkles className="h-3.5 w-3.5" />{stats ? `${stats.eventCount}+ events served${stats.cities.length ? ` across ${stats.cities.length} ${stats.cities.length === 1 ? "city" : "cities"}` : ""}` : "Events served across our cities"}
             </span>
             <h1 className="mt-5 text-4xl font-bold leading-[1.08] sm:text-5xl lg:text-6xl">
               Catering that makes every <span className="text-gradient-brand">moment memorable</span>
@@ -180,7 +180,7 @@ function Index() {
       {/* STATS */}
       <section className="border-b bg-card">
         <div className="mx-auto grid max-w-6xl grid-cols-2 gap-6 px-4 py-8 text-center md:grid-cols-4">
-          {[[stats ? `${stats.eventCount}+` : "—", "Events catered"], [stats ? `${stats.kitchenCount}` : "—", "Partner caterers"], ["Pending", "Average rating"], ["Within 24 hours", "Proposal time"]].map(([n, l], i) => (
+          {[[stats ? `${stats.eventCount}+` : "—", "Events catered"], [stats ? `${stats.kitchenCount}+` : "—", "Partner caterers"], ["Pending", "Average rating"], ["Within 24 hours", "Proposal time"]].map(([n, l], i) => (
             <motion.div key={l} {...fadeUp} transition={{ duration: 0.5, delay: i * 0.08 }}>
               <p className="font-display text-3xl font-bold text-gradient-brand">{n}</p>
               <p className="text-sm text-muted-foreground">{l}</p>
@@ -246,8 +246,9 @@ function Index() {
       <section className="mx-auto max-w-4xl px-4 py-20 text-center">
         <motion.div {...fadeUp}>
           <QuoteIcon className="mx-auto h-10 w-10 text-primary" />
-          <p className="mt-6 text-sm font-semibold uppercase tracking-widest text-muted-foreground">Customer review · placeholder</p>
-          <p className="mt-4 font-display text-2xl leading-relaxed sm:text-3xl">A verified customer review will be added when real details are provided.</p>
+          <p className="mt-6 text-sm font-semibold uppercase tracking-widest text-muted-foreground">Reviews</p>
+          <p className="mt-4 font-display text-2xl leading-relaxed sm:text-3xl">See reviews and share your experience.</p>
+          <Button className="mt-6" variant="outline" asChild><Link to="/reviews">View reviews</Link></Button>
         </motion.div>
       </section>
 

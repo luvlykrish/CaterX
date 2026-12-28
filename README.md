@@ -20,6 +20,8 @@ CORE FEATURES & PAGES:
 - Include a checkbox: "Send quotation via WhatsApp immediately".
 - Proposal submission requires a signed-in, email-verified account. It saves the lead to MongoDB (`leads` collection) and generates a downloadable PDF proposal layout. If the customer applied an AI menu, the menu (headline, format, course-by-course dishes) is attached to the lead, shown in the PDF, the caterer dashboard, the admin lead list, and the RFQ WhatsApp message. The menu stays attached if guests or event type change, and the customer can remove it in the modal.
 - The AI menu planner requires a signed-in, email-verified account and returns three options in the chosen format (Thali Box or Full Buffet). The customer can edit, add, or delete dishes before applying. The event description is analysed only when `OPENAI_API_KEY` is set on the server; otherwise standard menus are shown with a notice.
+- Public statistics add a baseline of 25 events to non-deleted legacy leads in assigned, deposit, or completed status, and a baseline of 10 caterers to non-deleted approved vendor records. The displayed city list is derived only from those approved vendors.
+- The reviews page shows three explicitly labeled examples alongside approved customer reviews. Email-verified users may submit reviews; admins approve or reject them on the Reviews tab of the partner board. Only approved reviews are public and included in the count beyond the three examples.
 
 3. VENDOR / CATERER PARTNER BOARD (ADMIN VIEW):
 - Create a protected `/admin` route for the platform owner (Me).

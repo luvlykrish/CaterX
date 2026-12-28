@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { SESSION_TOKEN_KEY, setSessionToken } from "@/hooks/use-session";
 
 export const Route = createFileRoute("/auth")({
-  validateSearch: z.object({ returnTo: z.enum(["proposal", "menu"]).optional() }),
+  validateSearch: z.object({ returnTo: z.enum(["proposal", "menu", "reviews"]).optional() }),
   head: () => ({
     meta: [
       { title: "Sign in — CaterX" },
@@ -36,6 +36,10 @@ function AuthPage() {
 
   const go = useCallback(async (user: NonNullable<Awaited<ReturnType<typeof getSession>>>) => {
     if (returnTo) {
+      if (returnTo === "reviews") {
+        await nav({ to: "/reviews", replace: true });
+        return;
+      }
       await nav({ to: "/", hash: returnTo === "menu" ? "menu-planner" : "calculator", replace: true });
       return;
     }
