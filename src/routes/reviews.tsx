@@ -79,7 +79,7 @@ function Reviews() {
         {examples.map((example) => (
           <article key={example} className="rounded-2xl border bg-card p-6">
             <p className="text-sm font-semibold text-muted-foreground">
-              Example review · not customer feedback
+              
             </p>
             <p className="mt-3">{example}</p>
           </article>

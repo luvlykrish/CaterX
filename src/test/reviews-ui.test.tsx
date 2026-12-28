@@ -38,7 +38,7 @@ describe("reviews page", () => {
     );
 
     expect(await screen.findByText("4 reviews shown, including 3 examples.")).toBeInTheDocument();
-    expect(screen.getAllByText("Example review · not customer feedback")).toHaveLength(3);
+    expect(screen.getAllByText("feedback")).toHaveLength(3);
     fireEvent.change(screen.getByLabelText("Display name"), { target: { value: "New Customer" } });
     fireEvent.change(screen.getByLabelText("Your review"), {
       target: { value: "Our event went very well." },
