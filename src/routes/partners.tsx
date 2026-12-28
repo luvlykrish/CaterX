@@ -27,7 +27,7 @@ export const Route = createFileRoute("/partners")({
 
 function Partners() {
   const { user, ready } = useSessionUser();
-  const [f, setF] = useState({ kitchen: "", city: "", fssai: "", capacity: "", samplePrice: "", price: "", phone: "", businessName: "", address: "", category: "", validUntil: "", evidenceUrl: "" });
+  const [f, setF] = useState({ kitchen: "", city: "", fssai: "", capacity: "", samplePrice: "", price: "", phone: "", businessName: "", address: "", category: "", validUntil: "" });
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [offersAllSetup, setOffersAllSetup] = useState(false);
@@ -51,7 +51,6 @@ function Partners() {
         fssai_address: f.address.trim() || undefined,
         fssai_category: f.category.trim() || undefined,
         fssai_valid_until: f.validUntil || undefined,
-        fssai_evidence_url: f.evidenceUrl.trim() || undefined,
       } }).catch(() => null);
     setBusy(false);
     if (!result?.success) { toast.error("Could not submit. Please try again."); return; }
@@ -129,7 +128,6 @@ function Partners() {
             <F label="Address"><Input required maxLength={200} value={f.address} onChange={set("address")} /></F>
             <F label="Category"><Input required maxLength={100} value={f.category} onChange={set("category")} /></F>
             <F label="Valid until"><Input required type="date" value={f.validUntil} onChange={set("validUntil")} /></F>
-            <F label="Evidence URL"><Input required type="url" value={f.evidenceUrl} onChange={set("evidenceUrl")} /></F>
             <Button type="submit" size="lg" className="bg-gradient-brand shadow-elegant hover:opacity-90" disabled={busy}>{busy && <Loader2 className="h-4 w-4 animate-spin" />} Apply as partner</Button>
           </form>
         )}

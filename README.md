@@ -32,6 +32,7 @@ CORE FEATURES & PAGES:
 4. VENDOR LANDING / ONBOARDING PAGE (`/partners`):
 - A dedicated page for local caterers titled "Partner With Us to Grow Your Commercial Caterer".
 - Simple signup form collecting: Caterer Name, City, FSSAI License Number, Daily Cooking Capacity, Sample Price per Plate (₹), and a Price per Plate (₹) with an "Inclusive all setup" checkbox: ticked means the price covers food + counters + service boy, unticked means food only.
+- Applicants provide their FSSAI business details but do not need to supply an evidence URL. Admins still compare the official FoSCoS record and save evidence before verification and approval.
 
 TECH STACK TO USE:
 - React + TypeScript + Tailwind CSS
