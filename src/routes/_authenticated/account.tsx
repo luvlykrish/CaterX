@@ -3,8 +3,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, MapPin, Plus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { PortfolioImages } from "@/components/PortfolioImages";
 import { estimateDisclosure, inr } from "@/lib/pricing";
 import { decideBidApproval, getMyLeads, type SerializedLead } from "@/lib/mongo-data.functions";
+import { validPortfolioUrl } from "@/lib/portfolio";
 
 export const Route = createFileRoute("/_authenticated/account")({
   head: () => ({
@@ -76,6 +78,8 @@ function Account() {
               {l.bid_approval && (
                 <div className="mt-2 text-sm">
                   <p>{l.bid_approval.kitchen_name} quoted {inr(l.bid_approval.bid_per_plate)}/plate ({inr(l.bid_approval.bid_total)} total)</p>
+                  {validPortfolioUrl(l.bid_approval.portfolio_url) && <a className="text-primary underline" href={validPortfolioUrl(l.bid_approval.portfolio_url) ?? undefined} target="_blank" rel="noopener noreferrer">View caterer portfolio</a>}
+                  {l.bid_approval.portfolio_url && validPortfolioUrl(l.bid_approval.portfolio_url) && <PortfolioImages kind="customer" id={l.id} url={l.bid_approval.portfolio_url} />}
                   <div className="mt-2 flex justify-end gap-2">
                     <Button size="sm" variant="outline" disabled={l.bid_approval.status !== "pending_customer"} onClick={() => void decide(l.id, "declined")}>Decline</Button>
                     <Button size="sm" disabled={l.bid_approval.status !== "pending_customer"} onClick={() => void decide(l.id, "approved")}>Approve bid</Button>

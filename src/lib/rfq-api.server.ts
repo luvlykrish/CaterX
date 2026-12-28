@@ -3,6 +3,7 @@ import { z } from "zod";
 import { kitchenCost } from "./pricing";
 import { newRfqInvitation, newRfqLead, newRfqQuote, type JsonValue } from "./rfq-models";
 import { catererNotifications, customerNotifications } from "./rfq-notifications.server";
+import { validPortfolioUrl } from "./portfolio";
 
 export class RfqApiError extends Error {
   constructor(public readonly status: number, message: string) {
@@ -66,11 +67,12 @@ export async function createRfq(db: Db, user: RfqUser, input: CreateRfqInput) {
       budget_min: input.budget_min, budget_max: input.budget_max, notes: input.notes ?? null,
       expires_at: new Date(now.getTime() + 24 * 60 * 60 * 1000), quote_version: 0,
     });
-    const vendors = await db.collection("vendors").find({
+    const matches = await db.collection("vendors").find({
       status: "approved", fssai_verification_status: "verified", deleted_at: null,
       capacity: { $gte: input.guest_count },
       city: { $regex: `^\\s*${escapedRegex(input.city)}\\s*$`, $options: "i" },
     }, { session }).toArray();
+    const vendors = matches.filter((vendor) => validPortfolioUrl(vendor["portfolio_url"]));
     const invitations = vendors.map((vendor) => newRfqInvitation({
       _id: new ObjectId(), rfq_id: rfq._id, caterer_id: vendor._id, notified_at: null,
     }));

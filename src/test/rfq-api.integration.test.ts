@@ -63,7 +63,9 @@ describe.skipIf(!uri)("RFQ API with MongoDB transactions", () => {
       { _id: otherOwnerId, email: "other@example.test", email_verified: true },
     ]);
     await db.collection("vendors").insertMany([
-      { _id: vendorId, city: "Noida", capacity: 100, status: "approved", fssai_verification_status: "verified", owner_email: "owner@example.test", phone: "9999999999" },
+      { _id: vendorId, city: "Noida", capacity: 100, status: "approved", fssai_verification_status: "verified", owner_email: "owner@example.test", phone: "9999999999", portfolio_url: "https://drive.google.com/drive/folders/123" },
+      { city: "Noida", capacity: 100, status: "approved", fssai_verification_status: "verified" },
+      { city: "Noida", capacity: 100, status: "approved", fssai_verification_status: "verified", portfolio_url: "https://evil.example" },
       { city: "Noida", capacity: 99, status: "approved", fssai_verification_status: "verified" },
       { city: "Delhi", capacity: 100, status: "approved", fssai_verification_status: "verified" },
       { city: "Noida", capacity: 100, status: "approved", fssai_verification_status: "pending" },

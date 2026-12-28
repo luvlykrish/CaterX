@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { DIETS, EVENT_TYPES, FORMATS, SETUPS } from "./pricing";
 import type { BudgetEstimate } from "./pricing";
+import { portfolioUrlSchema } from "./portfolio";
 
 // Handler bodies live in ./mongo-data.server and are loaded lazily so the database driver never reaches the client bundle.
 export const tokenSchema = z.object({ token: z.string().nullable().optional() });
@@ -73,6 +74,9 @@ export const getMyKitchenLeads = createServerFn({ method: "POST" }).validator((i
 export const kitchenRateSchema = z.object({ token: z.string().nullable().optional(), id: z.string(), slot: z.enum(["primary", "extra"]).default("primary"), rate: z.number().int().min(50).max(5000) });
 export const saveKitchenRate = createServerFn({ method: "POST" }).validator((input) => kitchenRateSchema.parse(input)).handler(async ({ data }) => (await import("./mongo-data.server")).saveKitchenRate(data));
 
+export const kitchenPortfolioSchema = z.object({ token: z.string().nullable().optional(), id: z.string().regex(/^[a-f\d]{24}$/i), url: portfolioUrlSchema });
+export const saveKitchenPortfolio = createServerFn({ method: "POST" }).validator((input) => kitchenPortfolioSchema.parse(input)).handler(async ({ data }) => (await import("./mongo-data.server")).saveKitchenPortfolio(data));
+
 export const getAdminData = createServerFn({ method: "POST" }).validator((input) => tokenSchema.parse(input)).handler(async ({ data }) => (await import("./mongo-data.server")).getAdminData(data));
 
 export const deleteRecordSchema = z.object({ token: z.string().nullable().optional(), id: z.string(), kind: z.enum(["lead", "vendor"]) });
@@ -135,7 +139,7 @@ export interface SerializedLead {
   created_at: string;
   invited_vendor_ids?: string[];
   vendor_bids?: Array<{ vendor_id: string; kitchen_name: string; response: "accepted" | "declined"; bid_per_plate: number | null; bid_total: number | null; note: string; responded_at: string | Date }>;
-  bid_approval?: { vendor_id: string; kitchen_name: string; bid_per_plate: number; bid_total: number; listed_rate_per_plate: number; status: "pending_customer" | "approved" | "declined"; sent_at: string | Date; decided_at: string | Date | null } | null;
+  bid_approval?: { vendor_id: string; kitchen_name: string; portfolio_url?: string; bid_per_plate: number; bid_total: number; listed_rate_per_plate: number; status: "pending_customer" | "approved" | "declined"; sent_at: string | Date; decided_at: string | Date | null } | null;
   selected_bid_per_plate?: number;
   kitchen_cost?: number;
   commission_percent?: number;
@@ -155,6 +159,8 @@ export interface SerializedVendor {
   phone: string | null;
   owner_email: string | null;
   status: "pending" | "approved" | "rejected";
+  portfolio_url?: string;
+  portfolio_verified_at?: string;
   fssai_verification_status?: "pending" | "verified" | "rejected";
   fssai_verified_at?: string | null;
   fssai_verified_by?: string | null;

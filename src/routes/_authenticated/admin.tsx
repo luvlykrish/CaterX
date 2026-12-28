@@ -14,6 +14,7 @@ import { useSessionUser } from "@/hooks/use-session";
 import { getAdminData, deleteRecord, recordCommissionPayment, sendBidToCustomer, sendLeadRfq, reviewVendor as reviewMongoVendor, type SerializedVendor, type SerializedLead } from "@/lib/mongo-data.functions";
 import { CommissionLedger } from "@/components/CommissionLedger";
 import { ReviewModeration } from "@/components/ReviewModeration";
+import { validPortfolioUrl } from "@/lib/portfolio";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({
@@ -111,7 +112,8 @@ function Admin() {
     const digits = String(l.phone).replace(/\D/g, "");
     const number = digits.length === 10 ? `91${digits}` : digits;
     const approval = l.bid_approval;
-    const msg = `Hi ${l.contact_name}, a CaterX partner caterer has quoted ${inr(approval.bid_per_plate)}/plate (${inr(approval.bid_total)} total) for your ${l.guests}-guest event. Approve or decline it under My Requests: ${window.location.origin}/account`;
+    const portfolio = validPortfolioUrl(approval.portfolio_url);
+    const msg = `Hi ${l.contact_name}, a CaterX partner caterer has quoted ${inr(approval.bid_per_plate)}/plate (${inr(approval.bid_total)} total) for your ${l.guests}-guest event.${portfolio ? `\nView their portfolio: ${portfolio}` : ""}\nApprove or decline it under My Requests: ${window.location.origin}/account`;
     window.open(`https://wa.me/${number}?text=${encodeURIComponent(msg)}`, "_blank");
   };
 
@@ -217,7 +219,7 @@ function Admin() {
               {list.map((l) => {
                 const m = meta(l.status);
                 const assignedVendor = (vendors.data ?? []).find((vendor) => vendor.id === l.assigned_vendor_id);
-                const eligible = approved.filter((v) => v.fssai_verification_status === "verified" && listedRateFor(v, l.setup) != null);
+                const eligible = approved.filter((v) => v.fssai_verification_status === "verified" && validPortfolioUrl(v.portfolio_url) && listedRateFor(v, l.setup) != null);
                 const local = eligible.filter((v) => matchesCity(l.location, v.city));
                 const other = eligible.filter((v) => !matchesCity(l.location, v.city));
                 const vendorOption = (v: SerializedVendor) => (
@@ -275,7 +277,7 @@ function Admin() {
                       </div>
                     )}
                     <div className="mt-4 grid gap-3 rounded-lg border p-3">
-                      <p className="text-sm font-semibold">Send RFQ to verified caterers</p>
+                      <p className="text-sm font-semibold">Send RFQ to verified caterers with a portfolio link</p>
                       {local.length ? local.map(vendorOption) : <p className="text-xs text-muted-foreground">No matching local caterers for this location and setup.</p>}
                       {other.length > 0 && <details><summary className="cursor-pointer text-sm">Caterers in other locations ({other.length})</summary><div className="mt-2 grid gap-2">{other.map(vendorOption)}</div></details>}
                       <Button size="sm" variant="outline" disabled={CONFIRMED_STATUSES.includes(l.status) || !(rfqVendorIds[l.id]?.length)} onClick={() => void sendRfqToKitchens(l.id)}><Megaphone className="h-4 w-4" /> Send RFQ</Button>

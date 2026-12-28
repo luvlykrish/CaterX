@@ -7,9 +7,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { EstimateRateCards } from "@/components/EstimateRateCards";
+import { PortfolioImages } from "@/components/PortfolioImages";
 import { useSessionUser } from "@/hooks/use-session";
 import { inr, kitchenCost, listedRateFor, SETUP_LABEL } from "@/lib/pricing";
-import { getMyKitchens, getMyKitchenLeads, saveKitchenRate, submitKitchenBid } from "@/lib/mongo-data.functions";
+import { getMyKitchens, getMyKitchenLeads, saveKitchenPortfolio, saveKitchenRate, submitKitchenBid } from "@/lib/mongo-data.functions";
+import { portfolioUrlSchema, validPortfolioUrl } from "@/lib/portfolio";
 
 export const Route = createFileRoute("/_authenticated/kitchen")({
   head: () => ({
@@ -38,6 +40,8 @@ function KitchenDashboard() {
   const { user, ready } = useSessionUser();
   const queryClient = useQueryClient();
   const [rateDrafts, setRateDrafts] = useState<Record<string, string>>({});
+  const [portfolioDrafts, setPortfolioDrafts] = useState<Record<string, string>>({});
+  const [savingPortfolio, setSavingPortfolio] = useState<string | null>(null);
   const [bidDrafts, setBidDrafts] = useState<Record<string, string>>({});
   const ownerEmail = user?.email?.toLowerCase();
 
@@ -75,6 +79,24 @@ function KitchenDashboard() {
       queryClient.invalidateQueries({ queryKey: ["my-kitchens", ownerEmail] }),
       queryClient.invalidateQueries({ queryKey: ["my-kitchen-leads"] }),
     ]);
+  };
+
+  const savePortfolio = async (vendorId: string, value: string) => {
+    const parsed = portfolioUrlSchema.safeParse(value);
+    if (!parsed.success) { toast.error("Enter a valid HTTPS Google Drive sharing link"); return; }
+    setSavingPortfolio(vendorId);
+    try {
+      const result = await saveKitchenPortfolio({ data: { token: localStorage.getItem("caterx_session_token"), id: vendorId, url: parsed.data } });
+      if (!result.success) { toast.error(result.error); return; }
+      setPortfolioDrafts((drafts) => ({ ...drafts, [vendorId]: parsed.data }));
+      await queryClient.invalidateQueries({ queryKey: ["my-kitchens", ownerEmail] });
+      toast.success("Portfolio link saved");
+    } catch (error) {
+      console.error("Could not save portfolio link", error);
+      toast.error("Could not verify your portfolio link right now. Please try again later.");
+    } finally {
+      setSavingPortfolio(null);
+    }
   };
 
   const respondToRfq = async (leadId: string, vendorId: string, response: "accepted" | "declined") => {
@@ -143,6 +165,20 @@ function KitchenDashboard() {
                         {kitchen.status === "approved" ? "Approved" : kitchen.status === "rejected" ? "Not approved" : "Under review"}
                       </span>
                     </div>
+                    {isApproved && (
+                      <div className="mt-5 grid gap-2 border-t pt-4">
+                        <Label htmlFor={`portfolio-${kitchen.id}`}>Google Drive portfolio link</Label>
+                        <Input id={`portfolio-${kitchen.id}`} type="url" maxLength={2048} placeholder="https://drive.google.com/..." value={portfolioDrafts[kitchen.id] ?? kitchen.portfolio_url ?? ""} onChange={(event) => setPortfolioDrafts((drafts) => ({ ...drafts, [kitchen.id]: event.target.value }))} />
+                        <p className="text-xs text-muted-foreground">Required for new RFQs. Add your rates, food photos or previous work, and set sharing to anyone with the link. Customers can see this link.</p>
+                        <p className="text-xs font-medium text-destructive">Images must not contain any text; images with text will be rejected.</p>
+                        <p className="text-xs text-muted-foreground">We check the linked file or folder is accessible when saved. Sharing settings can change; please keep it public.</p>
+                        {!validPortfolioUrl(kitchen.portfolio_url) && <p className="text-xs text-destructive">Save a portfolio link to receive new RFQs.</p>}
+                        {validPortfolioUrl(kitchen.portfolio_url) && !kitchen.portfolio_verified_at && <p className="text-xs text-destructive">This link has not been checked. Save it again to verify public access.</p>}
+                        {validPortfolioUrl(kitchen.portfolio_url) && kitchen.portfolio_verified_at && <p className="text-xs text-muted-foreground">Access checked on {new Date(kitchen.portfolio_verified_at).toLocaleDateString("en-IN")}.</p>}
+                        <Button variant="outline" disabled={savingPortfolio !== null} onClick={() => void savePortfolio(kitchen.id, portfolioDrafts[kitchen.id] ?? kitchen.portfolio_url ?? "")}>{savingPortfolio === kitchen.id ? "Saving..." : "Save portfolio link"}</Button>
+                        {validPortfolioUrl(kitchen.portfolio_url) && <PortfolioImages kind="owner" id={kitchen.id} url={kitchen.portfolio_url} />}
+                      </div>
+                    )}
                     {rows.map((row) => {
                       const key = `${kitchen.id}:${row.slot}`;
                       const rateValue = rateDrafts[key] ?? String(row.price);

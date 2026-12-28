@@ -60,7 +60,7 @@ describe.skipIf(!uri)("RFQ customer decisions", () => {
       { _id: ownerB, email: "b@example.test", email_verified: true },
     ]);
     await db.collection("vendors").insertMany([
-      { _id: vendorA, kitchen_name: "Kitchen A", city: "Noida", status: "approved", fssai_verification_status: "verified", owner_email: "a@example.test", phone: "9999999999", sample_price_per_plate: 250 },
+      { _id: vendorA, kitchen_name: "Kitchen A", city: "Noida", status: "approved", fssai_verification_status: "verified", owner_email: "a@example.test", phone: "9999999999", sample_price_per_plate: 250, portfolio_url: "https://drive.google.com/drive/folders/123" },
       { _id: vendorB, kitchen_name: "Kitchen B", city: "Noida", status: "approved", fssai_verification_status: "verified", owner_email: "b@example.test", phone: "8888888888", sample_price_per_plate: 300 },
     ]);
     [customerToken, tokenA, tokenB] = await Promise.all([
@@ -87,7 +87,7 @@ describe.skipIf(!uri)("RFQ customer decisions", () => {
     expect(first.status).toBe(200);
     const page = await first.json();
     expect(page.quotes).toHaveLength(1);
-    expect(page.quotes[0].caterer).toMatchObject({ kitchen_name: "Kitchen A", rating: null, bio: null, past_events: 2, verified: true });
+    expect(page.quotes[0].caterer).toMatchObject({ kitchen_name: "Kitchen A", rating: null, bio: null, past_events: 2, verified: true, portfolio_url: "https://drive.google.com/drive/folders/123" });
     expect(page.quotes[0].caterer).not.toHaveProperty("phone");
     expect(page.quotes[0].caterer).not.toHaveProperty("owner_email");
     expect(page.next_cursor).toBeTruthy();

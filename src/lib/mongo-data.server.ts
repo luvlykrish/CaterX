@@ -4,7 +4,9 @@ import { getMongoDb } from "./mongodb";
 import { verifySessionToken } from "./auth.server";
 import { estimate, listedRateFor, orderCommission, type BudgetCriteria, type EstimateRateCard, type Setup } from "./pricing";
 import { estimateRateCardSchema } from "./mongo-data.functions";
-import type { assignLeadSchema, bidDecisionSchema, commissionPaymentSchema, deleteRateCardSchema, deleteRecordSchema, kitchenRateSchema, leadSchema, leadStatusSchema, rateCardRequestSchema, rfqSchema, reviewVendorSchema, bidSchema, sendBidSchema, tokenSchema, vendorSchema } from "./mongo-data.functions";
+import { validPortfolioUrl } from "./portfolio";
+import { verifyPublicPortfolio } from "./portfolio.server";
+import type { assignLeadSchema, bidDecisionSchema, commissionPaymentSchema, deleteRateCardSchema, deleteRecordSchema, kitchenPortfolioSchema, kitchenRateSchema, leadSchema, leadStatusSchema, rateCardRequestSchema, rfqSchema, reviewVendorSchema, bidSchema, sendBidSchema, tokenSchema, vendorSchema } from "./mongo-data.functions";
 
 type TokenInput = z.infer<typeof tokenSchema>;
 type LeadInput = z.infer<typeof leadSchema>;
@@ -195,6 +197,24 @@ export async function saveKitchenRate(data: z.infer<typeof kitchenRateSchema>) {
   return { success: true } as const;
 }
 
+export async function saveKitchenPortfolio(data: z.infer<typeof kitchenPortfolioSchema>) {
+  const user = await verifySessionToken(data.token);
+  if (!user) throw new Error("Unauthorized");
+  const db = await getMongoDb();
+  const filter = { _id: new ObjectId(data.id), owner_email: user.email.toLowerCase(), status: "approved", deleted_at: null };
+  const vendors = db.collection("vendors");
+  if (!await vendors.findOne(filter, { projection: { _id: 1 } })) throw new Error("Forbidden");
+  if (!await verifyPublicPortfolio(data.url)) {
+    return { success: false, error: "Could not access this Drive file or folder. Check the link and set General access to Anyone with the link." } as const;
+  }
+  const result = await vendors.updateOne(
+    filter,
+    { $set: { portfolio_url: data.url, portfolio_verified_at: new Date() } },
+  );
+  if (!result.matchedCount) throw new Error("Forbidden");
+  return { success: true } as const;
+}
+
 export async function getAdminData(data: TokenInput) {
   await requireAdmin(data.token);
   const db = await getMongoDb();
@@ -297,11 +317,15 @@ export async function sendBidToCustomer(data: z.infer<typeof sendBidSchema>) {
   if (current?.status === "pending_customer") throw new Error("This bid is already waiting for customer approval");
   const bid = await findAcceptedBid(lead, data.vendorId);
   const listedRate = await getListedRate(db, data.vendorId, lead["setup"]);
+  const vendor = await db.collection("vendors").findOne({ _id: new ObjectId(data.vendorId), status: "approved", fssai_verification_status: "verified", deleted_at: null });
+  const portfolioUrl = validPortfolioUrl(vendor?.["portfolio_url"]);
+  if (!portfolioUrl) throw new Error("The caterer must add a Google Drive portfolio link before this bid can be sent");
   const now = new Date();
   const result = await db.collection("leads").updateOne({ _id: new ObjectId(data.id), deleted_at: null, status: { $in: ["new", "broadcasted"] }, "bid_approval.status": { $ne: "pending_customer" }, vendor_bids: { $elemMatch: { vendor_id: data.vendorId, response: "accepted", bid_per_plate: bid.bid_per_plate, bid_total: bid.bid_total } } }, { $set: {
     bid_approval: {
       vendor_id: data.vendorId,
       kitchen_name: bid.kitchen_name,
+      portfolio_url: portfolioUrl,
       bid_per_plate: bid.bid_per_plate,
       bid_total: bid.bid_total,
       listed_rate_per_plate: listedRate,
@@ -387,9 +411,9 @@ export async function sendLeadRfq(data: z.infer<typeof rfqSchema>) {
     $or: allSetup
       ? [{ includes_all_setup: true }, { "extra_rate.includes_all_setup": true }]
       : [{ includes_all_setup: { $ne: true } }, { extra_rate: { $ne: null }, "extra_rate.includes_all_setup": { $ne: true } }],
-  }).project({ _id: 1 }).toArray();
-  if (!vendors.length) throw new Error("No verified approved caterers selected");
-  const invitedVendorIds = vendors.map((vendor) => vendor["_id"]!.toHexString());
+  }).project({ _id: 1, portfolio_url: 1 }).toArray();
+  const invitedVendorIds = vendors.filter((vendor) => validPortfolioUrl(vendor["portfolio_url"])).map((vendor) => vendor["_id"]!.toHexString());
+  if (!invitedVendorIds.length) throw new Error("No verified approved caterers with a Google Drive portfolio were selected");
   const result = await db.collection("leads").updateOne({ _id: new ObjectId(data.leadId), deleted_at: null, status: { $in: ["new", "broadcasted"] } }, { $set: { status: "broadcasted" }, $addToSet: { invited_vendor_ids: { $each: invitedVendorIds } } });
   if (!result.matchedCount) throw new Error("This lead is no longer open");
   return { success: true, invitedVendorIds } as const;

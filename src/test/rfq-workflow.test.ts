@@ -4,12 +4,14 @@ import { ObjectId } from "mongodb";
 const mocks = vi.hoisted(() => ({
   verify: vi.fn(),
   collection: vi.fn(),
+  verifyPortfolio: vi.fn(),
 }));
 
 vi.mock("@/lib/auth.server", () => ({ verifySessionToken: mocks.verify }));
 vi.mock("@/lib/mongodb", () => ({ getMongoDb: async () => ({ collection: mocks.collection }) }));
+vi.mock("@/lib/portfolio.server", () => ({ verifyPublicPortfolio: mocks.verifyPortfolio }));
 
-import { assignLead, getMyKitchenLeads, recordCommissionPayment, sendBidToCustomer } from "@/lib/mongo-data.server";
+import { assignLead, getMyKitchenLeads, recordCommissionPayment, saveKitchenPortfolio, sendBidToCustomer, sendLeadRfq } from "@/lib/mongo-data.server";
 
 const vendorId = new ObjectId();
 const otherId = new ObjectId();
@@ -68,14 +70,60 @@ describe("booking approval", () => {
     mocks.verify.mockResolvedValue(admin);
     const updateOne = vi.fn().mockResolvedValue({ matchedCount: 1 });
     const lead = { _id: leadId, status: "broadcasted", user_id: null as string | null, vendor_bids: [{ vendor_id: vendorId.toHexString(), response: "accepted", bid_per_plate: 200, bid_total: 4000 }] };
+    const vendor = { price_per_plate: 250, includes_all_setup: false, portfolio_url: "" };
     mocks.collection.mockImplementation((name: string) => name === "leads"
       ? { findOne: async () => lead, updateOne }
-      : { findOne: async () => ({ price_per_plate: 250, includes_all_setup: false }) });
+      : { findOne: async () => vendor });
     const input = { token: "token", id: leadId.toHexString(), vendorId: vendorId.toHexString() };
     await expect(sendBidToCustomer(input)).rejects.toThrow("customer account");
     lead.user_id = "customer";
+    await expect(sendBidToCustomer(input)).rejects.toThrow("portfolio");
+    vendor.portfolio_url = "https://drive.google.com/drive/folders/123";
     await expect(sendBidToCustomer(input)).resolves.toEqual({ success: true });
-    expect(updateOne.mock.calls[0]?.[1].$set.bid_approval).toMatchObject({ status: "pending_customer", bid_per_plate: 200 });
+    expect(updateOne.mock.calls[0]?.[1].$set.bid_approval).toMatchObject({ status: "pending_customer", bid_per_plate: 200, portfolio_url: vendor.portfolio_url });
+  });
+
+  describe("caterer portfolios", () => {
+    it("only updates an approved caterer owned by the verified session", async () => {
+      const updateOne = vi.fn().mockResolvedValue({ matchedCount: 0 });
+      const findOne = vi.fn().mockResolvedValue(null);
+      mocks.collection.mockReturnValue({ findOne, updateOne });
+      const request = { token: "token", id: vendorId.toHexString(), url: "https://drive.google.com/drive/folders/123" };
+      mocks.verify.mockResolvedValue(null);
+      await expect(saveKitchenPortfolio(request)).rejects.toThrow("Unauthorized");
+      mocks.verify.mockResolvedValue(user);
+      await expect(saveKitchenPortfolio(request)).rejects.toThrow("Forbidden");
+      expect(mocks.verifyPortfolio).not.toHaveBeenCalled();
+      findOne.mockResolvedValue({ _id: vendorId });
+      mocks.verifyPortfolio.mockResolvedValue(false);
+      await expect(saveKitchenPortfolio(request)).resolves.toMatchObject({ success: false });
+      expect(updateOne).not.toHaveBeenCalled();
+      mocks.verifyPortfolio.mockResolvedValue(true);
+      await expect(saveKitchenPortfolio(request)).rejects.toThrow("Forbidden");
+      expect(updateOne).toHaveBeenCalledWith(
+        { _id: vendorId, owner_email: user.email, status: "approved", deleted_at: null },
+        { $set: { portfolio_url: request.url, portfolio_verified_at: expect.any(Date) } },
+      );
+      updateOne.mockResolvedValue({ matchedCount: 1 });
+      await expect(saveKitchenPortfolio(request)).resolves.toEqual({ success: true });
+    });
+
+    it("invites only selected caterers with valid portfolios", async () => {
+      mocks.verify.mockResolvedValue(admin);
+      const updateOne = vi.fn().mockResolvedValue({ matchedCount: 1 });
+      const vendors = [
+        { _id: vendorId, portfolio_url: "https://drive.google.com/drive/folders/123" },
+        { _id: otherId, portfolio_url: "https://evil.example/portfolio" },
+      ];
+      mocks.collection.mockImplementation((name: string) => name === "leads"
+        ? { findOne: async () => ({ status: "new" }), updateOne }
+        : { find: () => ({ project: () => ({ toArray: async () => vendors }) }) });
+      const request = { token: "token", leadId: leadId.toHexString(), vendorIds: [vendorId.toHexString(), otherId.toHexString()] };
+      await expect(sendLeadRfq(request)).resolves.toEqual({ success: true, invitedVendorIds: [vendorId.toHexString()] });
+      expect(updateOne.mock.calls[0]?.[1].$addToSet.invited_vendor_ids.$each).toEqual([vendorId.toHexString()]);
+      vendors[0]!.portfolio_url = "";
+      await expect(sendLeadRfq(request)).rejects.toThrow("portfolio");
+    });
   });
 
   it("requires an admin and a qualifying booking before recording payment", async () => {

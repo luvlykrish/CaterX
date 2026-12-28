@@ -3,6 +3,7 @@ import { z } from "zod";
 import { RfqApiError, type RfqUser } from "./rfq-api.server";
 import { newSamplePlateRequest, type RfqLead, type RfqQuote, type SamplePlateRequest } from "./rfq-models";
 import { catererNotifications, customerNotifications } from "./rfq-notifications.server";
+import { validPortfolioUrl } from "./portfolio";
 
 export const quotePageInput = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(20),
@@ -27,8 +28,8 @@ export async function listRfqQuotes(db: Db, user: RfqUser, rfqId: ObjectId, page
   const [vendors, legacyCounts, bookingCounts] = await Promise.all([
     db.collection("vendors").find({ _id: { $in: ids }, deleted_at: null }).project<{
       _id: ObjectId; kitchen_name?: string; city?: string; bio?: string; rating?: number;
-      status?: string; fssai_verification_status?: string;
-    }>({ kitchen_name: 1, city: 1, bio: 1, rating: 1, status: 1, fssai_verification_status: 1 }).toArray(),
+      status?: string; fssai_verification_status?: string; portfolio_url?: string;
+    }>({ kitchen_name: 1, city: 1, bio: 1, rating: 1, status: 1, fssai_verification_status: 1, portfolio_url: 1 }).toArray(),
     db.collection("leads").aggregate<{ _id: string; count: number }>([
       { $match: { assigned_vendor_id: { $in: ids.map((id) => id.toHexString()) }, status: "completed", deleted_at: null } },
       { $group: { _id: "$assigned_vendor_id", count: { $sum: 1 } } },
@@ -56,6 +57,7 @@ export async function listRfqQuotes(db: Db, user: RfqUser, rfqId: ObjectId, page
           id: quote.caterer_id.toHexString(), kitchen_name: vendor?.kitchen_name ?? null, city: vendor?.city ?? null,
           rating: typeof rating === "number" && Number.isFinite(rating) && rating >= 0 && rating <= 5 ? rating : null,
           bio: typeof vendor?.bio === "string" ? vendor.bio : null,
+          portfolio_url: validPortfolioUrl(vendor?.portfolio_url),
           past_events: counts.get(quote.caterer_id.toHexString()) ?? 0,
           verified: vendor?.status === "approved" && vendor.fssai_verification_status === "verified",
         },
