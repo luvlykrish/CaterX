@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { HeroVideo } from "@/components/HeroVideo";
 import { LeadModal } from "@/components/LeadModal";
 import { MenuAdvisor } from "@/components/MenuAdvisor";
 import { DIETS, EVENT_TYPES, FORMATS, SETUP_LABEL, estimate, estimateDisclosure, inr, type Quote } from "@/lib/pricing";
@@ -86,9 +87,7 @@ function Index() {
     <main>
       {/* HERO */}
       <section className="relative overflow-hidden text-hero-foreground">
-        <motion.img src={hero} alt="Elegant Indian catering buffet with pink floral decor" width={1600} height={1104}
-          initial={{ scale: 1.12 }} animate={{ scale: 1 }} transition={{ duration: 1.6, ease: "easeOut" }}
-          className="absolute inset-0 h-full w-full object-cover" />
+        <HeroVideo />
         <div className="absolute inset-0 bg-gradient-hero" />
         <div className="relative mx-auto grid max-w-6xl gap-10 px-4 py-16 lg:grid-cols-[1.05fr_1fr] lg:py-24">
           <motion.div initial={{ opacity: 0, x: -30 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.7 }} className="flex flex-col justify-center">
